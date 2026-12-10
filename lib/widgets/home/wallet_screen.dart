@@ -1,0 +1,947 @@
+// ignore_for_file: use_build_context_synchronously
+
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:wallet/data_source/SharedResourcesManager.dart';
+import 'package:wallet/data_source/auth/auth_data_source.dart';
+import 'package:wallet/models/error/app_error.dart';
+import 'package:wallet/utils/credentials/persistence_resources.dart';
+import 'package:wallet/utils/image_storage.dart';
+import 'package:wallet/utils/logger/app_logger.dart';
+import 'package:wallet/utils/network/http_client_impl.dart';
+import 'package:wallet/utils/themes/app_theme.dart';
+import 'package:wallet/widgets/coins/new_card_payment.dart';
+import 'package:wallet/widgets/coins/request_invoice.dart';
+import 'package:wallet/widgets/coins/storeddata_make_payment.dart';
+import 'package:wallet/widgets/coins/buy_coins_bank_card.dart';
+import 'package:wallet/widgets/coins/register_bank_account.dart';
+import 'package:wallet/widgets/coins/register_card.dart';
+import 'package:wallet/widgets/custom_widgets/cards/transaction_card.dart';
+import 'package:wallet/widgets/custom_widgets/dialogs/success_dialog.dart';
+import 'package:wallet/widgets/coins/request_payment.dart';
+import 'package:wallet/widgets/coins/make_payment.dart';
+
+enum ThreeButtonType { coins, cards, bankAccount, walletid }
+
+class WalletScreen extends StatefulWidget {
+  const WalletScreen({super.key});
+
+  @override
+  State<WalletScreen> createState() => _WalletScreenState();
+}
+
+class _WalletScreenState extends State<WalletScreen> {
+  List<dynamic> _walletDetail = [];
+  List<dynamic> _transactions = [];
+  int selectedItem = -1;
+  int _transactionListType = 0;
+  bool _isLoading = false;
+
+  checkCardProcessor(BuildContext context, Function function) {
+    bool hasCardProcessorDeactivated = UserStorage.getUser().email?.split(',')[2] == '-';
+
+    if (hasCardProcessorDeactivated) {
+      AppDialogImpl.showFailureDialog(
+        context,
+        () {
+          Navigator.pop(context);
+        },
+        message1: "Bank Account is not configured",
+        message2: "Bank Account payments can not be performed",
+      );
+      return;
+    } else {
+      function();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _getWalletDetails();
+  }
+
+  _getWalletDetails() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    ApiEndpoint apiEndoint =
+        ApiEndpointProvider().wallet.bixCoinsListTransactions;
+    if (selectedItem == -1 && _transactionListType == 0) {
+      apiEndoint = ApiEndpointProvider().wallet.bixCoinsListTransactions;
+    }
+    if (selectedItem == -1 && _transactionListType == 1) {
+      apiEndoint = ApiEndpointProvider().wallet.bankCardsListTransactions;
+    }
+    if (selectedItem == -1 && _transactionListType == 2) {
+      apiEndoint = ApiEndpointProvider().wallet.bankAccountsListTransactions;
+    }
+    try {
+      var data = await HttpClientImpl.handleRequest(
+        apiEndpoint: apiEndoint,
+        body: {
+          "senderEmail":
+              (await AuthDataSourceImpl.readFromFile()).split(',')[0],
+          'sender': 'mobile'
+        },
+        responseConverter: (_) => _,
+      );
+
+      if (data['status'] == "Info" || data['status'] == "Error") {
+        if (data['status'] == "Info") {
+          AppDialogImpl.showInfoDialog(
+            context,
+            () {
+              Navigator.pop(context);
+            },
+            message1: data['messageLine1'],
+            message2: data['messageLine2'],
+          );
+        } else {
+          AppDialogImpl.showFailureDialog(
+            context,
+            () {
+              Navigator.pop(context);
+            },
+            message1: data['messageLine1'],
+            message2: data['messageLine2'],
+          );
+        }
+
+        return;
+      }
+      _walletDetail = data['data'];
+      if (_walletDetail[0] == "") {
+        setState(() {
+          _isLoading = false;
+        });
+      } else if ((double.tryParse(_walletDetail[0].toString()) ?? 0) >= -1000) {
+        AppLogger.logMessage('Wallet Details are ${_walletDetail[3]}');
+        if (_walletDetail[3] == '') {
+          _transactions = [];
+        } else {
+          _transactions = _walletDetail[3]
+              .toString()
+              .split(";")
+              .toList()
+              .map((e) => jsonDecode(e))
+              .toList();
+        }
+
+        setState(() {
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    } on AppError catch (e) {
+      AppDialogImpl.showFailureDialog(context, () {
+        Navigator.pop(context);
+      }, message1: e.message1, message2: e.message2);
+    } catch (e, s) {
+      AppLogger.logMessage("$e $s");
+      AppDialogImpl.showFailureDialog(
+        context,
+        () {
+          Navigator.pop(context);
+        },
+        message1: AppError.common().message1,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _isLoading
+        ? const Center(
+            child: CircularProgressIndicator(),
+          )
+        : Column(
+            children: [
+              // Added by AG
+
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(horizontal: 20.w),
+                  child: SizedBox(
+                    width: MediaQuery.sizeOf(context).width,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          height: 30.h,
+                        ),
+                        _buildWalletCard(),
+                        SizedBox(
+                          height: 20.h,
+                        ),
+                        _buildThreeButton(),
+                        SizedBox(
+                          height: 20.h,
+                        ),
+                        _displayWidgets()
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+  }
+
+  _buildButton(String title, GestureTapCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 40.h,
+        width: (MediaQuery.sizeOf(context).width - 60) / 2,
+        decoration: BoxDecoration(
+          color: Colors.pink,
+          borderRadius: BorderRadius.circular(5.r),
+        ),
+        child: Center(
+            child: Text(
+          title,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium!
+              .copyWith(color: Colors.white),
+        )),
+      ),
+    );
+  }
+
+  _buildWalletCard() {
+    var balance = _walletDetail[0] == null || _walletDetail[0] == ''
+        ? 0
+        : _walletDetail[0];
+    return Container(
+      width: MediaQuery.sizeOf(context).width - 40.w,
+      padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 20.w),
+      decoration: BoxDecoration(
+          color: ColorPalette.primaryColor100,
+          borderRadius: BorderRadius.circular(5.r)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "${_getWalletBalanceTitle()}: $balance",
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium!
+                .copyWith(color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+
+  _buildThreeButton() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _buildButtton(
+            '${SharedResourcesManager.sharedResources_.coinType()}s',
+            () => _launchButtonActions(ThreeButtonType.coins),
+            (MediaQuery.sizeOf(context).width - 60.w) * .29,
+            selectedItem == 0),
+        _buildButtton(
+            'Cards',
+            () => _launchButtonActions(ThreeButtonType.cards),
+            (MediaQuery.sizeOf(context).width - 60.w) * .29,
+            selectedItem == 1),
+        _buildButtton('Bank Accounts', () {
+          checkCardProcessor(context, () {
+            _launchButtonActions(ThreeButtonType.bankAccount);
+          });
+          
+        }, (MediaQuery.sizeOf(context).width - 60.w) * .42, selectedItem == 2)
+      ],
+    );
+  }
+
+// // Draw three buttons
+//   _buildCoinsButton(String title, GestureTapCallback onTap) {
+//     return InkWell(
+//       onTap: onTap,
+//       child: Container(
+//         height: 30.h,
+//         width: (MediaQuery.sizeOf(context).width - 60.w) * .29,
+//         decoration: BoxDecoration(
+//           color: _coinsButtonColor, //Color.fromARGB(255, 255, 255, 255),
+//           borderRadius: BorderRadius.circular(5.r),
+//           border: Border.all(color: Colors.blueAccent),
+//         ),
+//         child: Center(
+//             child: Text(
+//           title,
+//           style: Theme.of(context)
+//               .textTheme
+//               .bodyMedium!
+//               .copyWith(color: _coinsTextColor),
+//         )),
+//       ),
+//     );
+//   }
+
+//   _buildCardsButton(String title, GestureTapCallback onTap) {
+//     return InkWell(
+//       onTap: onTap,
+//       child: Container(
+//         height: 30.h,
+//         width: (MediaQuery.sizeOf(context).width - 60.w) * .29,
+//         decoration: BoxDecoration(
+//           color: _cardsButtonColor, //Color.fromARGB(255, 255, 255, 255),
+//           borderRadius: BorderRadius.circular(5.r),
+//           border: Border.all(color: Colors.blueAccent),
+//         ),
+//         child: Center(
+//             child: Text(
+//           title,
+//           style: Theme.of(context)
+//               .textTheme
+//               .bodyMedium!
+//               .copyWith(color: _cardsTextColor),
+//         )),
+//       ),
+//     );
+//   }
+
+//   _buildBankAccountsButton(String title, GestureTapCallback onTap) {
+//     return InkWell(
+//       onTap: onTap,
+//       child: Container(
+//         height: 30.h,
+//         width: (MediaQuery.sizeOf(context).width - 60.w) * .42,
+//         decoration: BoxDecoration(
+//           color: _bankAccountButtonColor,
+//           borderRadius: BorderRadius.circular(5.r),
+//           border: Border.all(color: Colors.blueAccent),
+//         ),
+//         child: Center(
+//             child: Text(
+//           title,
+//           style: Theme.of(context)
+//               .textTheme
+//               .bodyMedium!
+//               .copyWith(color: _bankAccountTextColor),
+//         )),
+//       ),
+//     );
+//   }
+
+  _buildButtton(
+      String title, GestureTapCallback onTap, double width, bool isSelected) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 30.h,
+        width: width,
+        decoration: BoxDecoration(
+          color: isSelected ? ColorPalette.primaryColor100 : null,
+          borderRadius: BorderRadius.circular(5.r),
+          border: Border.all(color: ColorPalette.primaryColor100),
+        ),
+        child: Center(
+            child: Text(
+          title,
+          style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+              color: isSelected ? Colors.white : Colors.black,
+              fontWeight: isSelected ? FontWeight.bold : null),
+        )),
+      ),
+    );
+  }
+
+  //currentSelection = ThreeButtonType.walletid;
+  _launchButtonActions(ThreeButtonType type) {
+    if (type == ThreeButtonType.coins) {
+      setState(() {
+        selectedItem = 0;
+      });
+    } else if (type == ThreeButtonType.cards) {
+      setState(() {
+        selectedItem = 1;
+      });
+    } else if (type == ThreeButtonType.bankAccount) {
+      setState(() {
+        selectedItem = 2;
+      });
+    } else {
+      selectedItem = -1;
+    }
+  }
+
+  /* _launchSendReceiveScreen(SendReceiveScreenType type) {
+    Route route = MaterialPageRoute(
+        builder: (_) => SendReceiveScreen(
+              type: type,
+              balance: double.tryParse(_walletDetail[0].toString())??0,
+            ));
+    Navigator.push(context, route);
+  }*/
+
+  _displayWidgets() {
+    if (selectedItem == -1) {
+      return _displayWalletData();
+    } else if (selectedItem == 0) {
+      return _displayCoinstData();
+    } else if (selectedItem == 1) {
+      return _displayCardsData();
+    } else if (selectedItem == 2) {
+      return _displayBankAccountData();
+    }
+  }
+
+  String _getWalletTitle() {
+    if (_transactionListType == 0) {
+      if (_transactions.isEmpty) {
+        return 'No BIX Points Transactions';
+      }
+
+      return 'All BIX Points Transactions';
+    }
+    if (_transactionListType == 1) {
+      if (_transactions.isEmpty) {
+        return 'No Bank Card Transactions';
+      }
+      return 'All Bank Card Transactions';
+    }
+    if (_transactionListType == 2) {
+      if (_transactions.isEmpty) {
+        return 'No Bank Account Transactions';
+      }
+      return 'All Bank Account Transactions';
+    }
+    return '';
+  }
+
+  String _getWalletBalanceTitle() {
+    print(
+        "selectedItem $selectedItem , _transactionListType $_transactionListType");
+    if (_transactionListType == 0) {
+      return 'Balance (BIX ${SharedResourcesManager.sharedResources_.coinType()}s)';
+      // return 'All BIX Points Transactions';
+    }
+    if (_transactionListType == 1) {
+      // if (_transactions.isEmpty) {
+      //   return 'No Bank Card Transactions';
+      // }
+      // return 'All Bank Card Transactions';
+      return 'Balance (Bank Cards)';
+    }
+    if (_transactionListType == 2) {
+      return 'Balance (Bank Accounts)';
+    }
+    return 'Balance (BIX ${SharedResourcesManager.sharedResources_.coinType()}s)';
+  }
+
+  _displayWalletData() {
+    List _sourceIds = _transactions.map((e) => e['sourceTxID']).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _getWalletTitle(),
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium!
+              .copyWith(fontWeight: FontWeight.bold),
+        ),
+        for (int i = 0; i < _transactions.length; i++)
+          TransactionCard(
+              isCompleted: _sourceIds.contains(_transactions[i]['txID']),
+              isBankTransaction: _transactionListType == 2,
+              transaction: _transactions[i],
+              balance: _walletDetail[0].toString())
+      ],
+    );
+  }
+
+  _displayCoinstData() {
+    return Container(
+      child: Column(
+        children: [
+          _buildListTile('Request Payment', ImageStorage.file, () async {
+            Route route = MaterialPageRoute(
+              builder: (_) => RequestPaymentScreen(
+                balance: _walletDetail[0].isEmpty
+                    ? 0
+                    : double.tryParse(_walletDetail[0].toString()) ?? 0,
+              ),
+            );
+            Navigator.push(context, route);
+            //_launchSendReceiveScreen(SendReceiveScreenType.receive);
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          _buildListTile('Pay to BIX Member', ImageStorage.list, () async {
+            Map<String, String> body_ = {};
+            Route route = MaterialPageRoute(
+              builder: (_) => MakePaymentScreen(
+                body_: body_,
+                balance: _walletDetail[0].isEmpty
+                    ? 0
+                    : double.tryParse(_walletDetail[0].toString()) ?? 0,
+              ),
+            );
+            Navigator.push(context, route);
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          // _buildListTile('Pay to Bank Account', ImageStorage.file, () async {
+          //   print("==================== Pay to Bank Account Pressed");
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          _buildListTile('Buy with Bank Card', ImageStorage.list, () async {
+            if (!await CredentialDataSourceImpl.isCredentialsExist(
+                PersistenceResources.bankCard)) {
+              AppDialogImpl.showInfoDialog(
+                context,
+                () {
+                  Navigator.pop(context);
+                },
+                message1: 'You must first register bank card',
+                message2: 'before buying BIX Points.',
+              );
+              return;
+            }
+            Route route = MaterialPageRoute(
+              builder: (_) => BuyCoinsWithBankCardScreen(
+                balance: _walletDetail[0].isEmpty
+                    ? 0
+                    : double.tryParse(_walletDetail[0].toString()) ?? 0,
+                isBank: false,
+              ),
+            );
+            Navigator.push(context, route);
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          _buildListTile('Buy with Bank Account', ImageStorage.file, () async {
+            if (!await CredentialDataSourceImpl.isCredentialsExist(
+                PersistenceResources.bankAccount)) {
+              AppDialogImpl.showInfoDialog(
+                context,
+                () {
+                  Navigator.pop(context);
+                },
+                message1: 'You must first register bank account',
+                message2: 'before buying BIX Points.',
+              );
+              return;
+            }
+            checkCardProcessor(context, () {
+              Route route = MaterialPageRoute(
+                builder: (_) => BuyCoinsWithBankCardScreen(
+                  balance: _walletDetail[0].isEmpty
+                      ? 0
+                      : double.tryParse(_walletDetail[0].toString()) ?? 0,
+                  isBank: true,
+                ),
+              );
+              Navigator.push(context, route);
+            });
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          // _buildListTile('Sell BIX Coins', ImageStorage.list, () async {
+          //     Route route = MaterialPageRoute(
+          //        builder: (_) => SellBixCoinScreen(
+          //     balance: _walletDetail[0].isEmpty?0:double.tryParse(_walletDetail[0].toString())??0,),
+          //            );
+          //    Navigator.push(context, route);
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          // _buildListTile('Request Refund', ImageStorage.file, () async {
+          //   Route route = MaterialPageRoute(
+          //        builder: (_) => RequestReturnScreen(
+          //     balance: _walletDetail[0].isEmpty?0:double.tryParse(_walletDetail[0].toString())??0,),
+          //            );
+          //    Navigator.push(context, route);
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          // _buildListTile('Process Refund / Void', ImageStorage.list, () async {
+          //   //
+          //   Route route = MaterialPageRoute(
+          //        builder: (_) => ProcessReturnRequestScreen(
+          //     balance: _walletDetail[0].isEmpty?0:double.tryParse(_walletDetail[0].toString())??0,),
+          //            );
+          //    Navigator.push(context, route);
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          _buildListTile('List Transactions', ImageStorage.list, () async {
+            setState(() {
+              selectedItem = -1;
+              _transactionListType = 0;
+            });
+            _getWalletDetails();
+          }),
+        ],
+      ),
+    );
+  }
+
+  _displayCardsData() {
+    return Container(
+      child: Column(
+        children: [
+          _buildListTile('Stored Card Payment', ImageStorage.list, () async {
+            if (!await CredentialDataSourceImpl.isCredentialsExist(
+                PersistenceResources.bankCard)) {
+              AppDialogImpl.showInfoDialog(
+                context,
+                () {
+                  Navigator.pop(context);
+                },
+                message1: 'No Bank Card  registered !',
+                message2: 'Register new Bank Card.',
+              );
+              return;
+            }
+            String bankData = await CredentialDataSourceImpl.readFromFile(
+                PersistenceResources.bankCard);
+            List<String> accountDataList = bankData.split(';');
+            Map<String, String> body_ = {};
+            Route route = MaterialPageRoute(
+              builder: (_) => StoredDataMakePaymentScreen(
+                  isFromQR: false,
+                  body_: body_,
+                  balance: _walletDetail[0].isEmpty
+                      ? 0
+                      : double.tryParse(_walletDetail[0].toString()) ?? 0,
+                  bankaccountname: accountDataList.first,
+                  transactionType: TransactionType.card),
+            );
+            Navigator.push(context, route);
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          _buildListTile('New Card Payment', ImageStorage.file, () async {
+            Route route = MaterialPageRoute(
+              builder: (_) => const NewCardPayment(),
+            );
+            Navigator.push(context, route);
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          // _buildListTile('Daily Card Report', ImageStorage.list, () async {
+          //   print("==================== Daily Card Report Pressed");
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          // _buildListTile('Monthly Card Report', ImageStorage.file, () async {
+          //   print("==================== Monthly Card Report Pressed");
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          // _buildListTile('Request Refund', ImageStorage.list, () async {
+          //   print("==================== Request Refund Pressed");
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          _buildListTile('Register Bank Card', ImageStorage.file, () async {
+            if (await CredentialDataSourceImpl.isCredentialsExist(
+                PersistenceResources.bankCard)) {
+              String? data = await CredentialDataSourceImpl.readFromFile(
+                  PersistenceResources.bankCardDetail);
+              AppDialogImpl.showInfoDialogBankCard(context, () {
+                Navigator.pop(context);
+              },
+                  message1: 'Card already registered !',
+                  message2: 'Delete it before registration. ',
+                  data: data);
+              return;
+            }
+            Route route = MaterialPageRoute(
+              builder: (_) => const RegisterCardScreen(),
+            );
+            Navigator.push(context, route);
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          _buildListTile('Delete Bank Card', ImageStorage.list, () async {
+            //=================================================================================
+            if (await CredentialDataSourceImpl.isCredentialsExist(
+                PersistenceResources.bankCard)) {
+              String? data = await CredentialDataSourceImpl.readFromFile(
+                  PersistenceResources.bankCardDetail);
+              _deleteBCDialog(context, data);
+              return;
+            } else {
+              AppDialogImpl.showInfoDialog(
+                context,
+                () {
+                  Navigator.pop(context);
+                },
+                message1: 'The Card is not registered !',
+                message2: 'It can not be deleted.',
+              );
+            }
+            //=================================================================================
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          _buildListTile('List Transactions', ImageStorage.list, () async {
+            setState(() {
+              selectedItem = -1;
+              _transactionListType = 1;
+              _getWalletDetails();
+            });
+          }),
+        ],
+      ),
+    );
+  }
+
+  _displayBankAccountData() {
+    return Container(
+      child: Column(
+        children: [
+          _buildListTile('Issue Invoice', ImageStorage.file, () async {
+            Route route = MaterialPageRoute(
+              builder: (_) => RequestInvoiceScreen(
+                balance: 0.0 ??
+                    (_walletDetail[0].isEmpty
+                        ? 0
+                        : double.tryParse(_walletDetail[0].toString())),
+              ),
+            );
+            Navigator.push(context, route);
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          _buildListTile('Make Payment', ImageStorage.list, () async {
+            if (!await CredentialDataSourceImpl.isCredentialsExist(
+                PersistenceResources.bankAccount)) {
+              AppDialogImpl.showInfoDialog(
+                context,
+                () {
+                  Navigator.pop(context);
+                },
+                message1: 'Bank Account is not registered',
+                message2: 'Register new Bank Account',
+              );
+              return;
+            }
+            String bankData = await CredentialDataSourceImpl.readFromFile(
+                PersistenceResources.bankAccount);
+            List<String> accountDataList = bankData.split(';');
+            Map<String, String> body_ = {};
+            Route route = MaterialPageRoute(
+              builder: (_) => StoredDataMakePaymentScreen(
+                isFromQR: false,
+                body_: body_,
+                balance: _walletDetail[0].isEmpty
+                    ? 0
+                    : double.tryParse(_walletDetail[0].toString()) ?? 0,
+                bankaccountname: accountDataList.first,
+                transactionType: TransactionType.bank,
+              ),
+            );
+            Navigator.push(context, route);
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          // _buildListTile('Request Refund', ImageStorage.file, () async {
+          //   print("==================== Request Refund Pressed");
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          _buildListTile('Register Bank Account', ImageStorage.list, () async {
+            if (await CredentialDataSourceImpl.isCredentialsExist(
+                PersistenceResources.bankAccount)) {
+              String? data = await CredentialDataSourceImpl.readFromFile(
+                  PersistenceResources.bankAccountDetail);
+              AppDialogImpl.showInfoDialogBankAccount(context, () {
+                Navigator.pop(context);
+              },
+                  message1: 'Bank Account already registered !',
+                  message2: 'Delete it before registration. ',
+                  data: data);
+              return;
+            }
+            Route route = MaterialPageRoute(
+              builder: (_) => const RegisterBankAccountScreen(),
+            );
+            Navigator.push(context, route);
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          _buildListTile('Delete Bank Account', ImageStorage.file, () async {
+            //=================================================================================
+            String? data = await CredentialDataSourceImpl.readFromFile(
+                PersistenceResources.bankAccountDetail);
+            if (await CredentialDataSourceImpl.isCredentialsExist(
+                PersistenceResources.bankAccount)) {
+              _deleteBADialog(context, data);
+              return;
+            } else {
+              AppDialogImpl.showInfoDialog(
+                context,
+                () {
+                  Navigator.pop(context);
+                },
+                message1: 'The Account is not registered !',
+                message2: 'It can not be deleted.',
+              );
+            }
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          _buildListTile('List Transactions', ImageStorage.list, () async {
+            setState(() {
+              selectedItem = -1;
+              _transactionListType = 2;
+              _getWalletDetails();
+            });
+          }),
+        ],
+      ),
+    );
+  }
+
+  _deleteBADialog(BuildContext context, data) {
+    AppDialogImpl.showOptionDialogBankAccount(context, () {
+      CredentialDataSourceImpl.deleteFile(PersistenceResources.bankAccount);
+      Navigator.of(context).pop(); // Close the current dialog
+      AppDialogImpl.showInfoDialog(
+        context,
+        () {
+          Navigator.of(context).pop(); //
+        },
+        message1: 'Bank Account deleted !',
+        message2: 'Bank Account successfully deleted.',
+      );
+    }, () {
+      Navigator.pop(context);
+    },
+        message1: 'Delete Bank Account !',
+        message2: 'Do you want to delete Bank Account ? ',
+        data: data);
+  }
+
+  _deleteBCDialog(BuildContext context, data) {
+    AppDialogImpl.showOptionDialogBankCard(context, () {
+      CredentialDataSourceImpl.deleteFile(PersistenceResources.bankCard);
+      Navigator.of(context).pop(); // Close the current dialog
+      AppDialogImpl.showInfoDialog(
+        context,
+        () {
+          Navigator.of(context).pop(); //
+        },
+        message1: 'Bank Card deleted !',
+        message2: 'Bank Card successfully deleted.',
+      );
+    }, () {
+      Navigator.pop(context);
+    },
+        message1: 'Delete Bank Card !',
+        message2: 'Do you want to Delete Bank Card ? ',
+        data: data);
+  }
+
+  _buildListTile(String title, String iconPath, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        width: ((MediaQuery.sizeOf(context).width)) + 35,
+        height: 47,
+        decoration: BoxDecoration(
+          color:
+              ColorPalette.primaryColor100, // Background color of the container
+          borderRadius: BorderRadius.circular(5), // Rounded corners
+        ), // Closing BoxDecoration
+
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.start, // Centering the content
+          children: [
+            const SizedBox(width: 10), // Spacing between icon and text
+            Image.asset(
+              iconPath, // Your image URL here
+              width: 25,
+              height: 25,
+            ), // Closing Image
+            const SizedBox(width: 10), // Spacing between icon and text
+            Text(title,
+                style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    fontSize: 15)), // Closing Text
+          ], // Closing children
+        ), // Closing Row
+      ),
+    ); // Closing Center
+  }
+
+  /*_buildListTile(String title, IconData iconData, VoidCallback onTap) {
+    int height = 40;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 0.w),      
+      child: SizedBox(
+        height: height.h,
+        width: ((MediaQuery.sizeOf(context).width) / 1.5) + 35,
+        child: Row(
+          children: [
+            Container(
+            width: 35,
+            height: height.h,
+            decoration: BoxDecoration(
+              
+              color: const Color.fromARGB(255, 0, 0, 255), // Background color with opacity
+              image: const DecorationImage(
+                image: AssetImage(ImageStorage.icontemp), // Path to your image asset
+                fit: BoxFit.contain, // Controls how the image is fitted inside the container
+                alignment: Alignment.center, // Aligns the image in the center
+              
+              ),
+              
+            ),
+            
+            ),
+            Container(
+            width: (MediaQuery.sizeOf(context).width) / 1.5,
+            height: height.h,
+            decoration: BoxDecoration(
+              color: const Color.fromARGB(255, 0, 0, 255), // Background color with opacity
+              borderRadius: BorderRadius.circular(0), // Optional: Adds rounded corners
+            ),
+            
+            ),
+          ],
+        ),
+      ),
+    ),
+);
+  }*/
+}

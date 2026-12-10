@@ -1,0 +1,321 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:wallet/data_source/auth/auth_data_source.dart';
+import 'package:wallet/utils/credentials/address_model.dart';
+import 'package:wallet/utils/encryption/app_encrypter.dart';
+import 'package:wallet/utils/logger/app_logger.dart';
+import 'package:wallet/utils/network/http_client_impl.dart';
+
+//===================================================
+class PersistenceResources {
+  static String bixid = ".bixID";
+  static String certificatePem = "certificate.pem";
+  static String privatekey = "privatekey.der";
+  static String bankCard = "bankcard.file";
+  static String bankAccount = "bankaccount.file";
+  static String bankCardDetail = "bankcardDetail.file";
+  static String bankAccountDetail = "bankaccountDetail.file";
+}
+
+//=================================================================
+class CredentialDataSourceImpl {
+  static Future<String> get _localPath async {
+    final directory = await getApplicationDocumentsDirectory();
+    return directory.path;
+  }
+
+  static Future<File> getLocalFile(String fileName) async {
+    final path = await _localPath;
+    return File('$path/$fileName');
+  }
+
+  static Future<bool> isCredentialsExist(String fileName) async {
+    final file = await getLocalFile(fileName);
+    return file.exists();
+  }
+
+  static deleteFile(String fileName) async {
+    final file = await getLocalFile(fileName);
+    await file.delete();
+  }
+
+  static writeToFile(String fileName, String data) async {
+    final file = await getLocalFile(fileName);
+    file.writeAsString(data);
+  }
+
+  static Future<String> readFromFile(String fileName) async {
+    try {
+      final file = await getLocalFile(fileName);
+      final contents = await file.readAsString();
+      return contents;
+    } catch (e) {
+      return '';
+    }
+  }
+}
+
+//==================================================
+class TestPersistanceResources {
+  static display() async {
+    String senderEmail =
+        (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+
+    String bixid = (await CredentialDataSourceImpl.readFromFile(
+        '$senderEmail${PersistenceResources.bixid}'));
+    AppLogger.logMessage(bixid);
+
+    String cert = (await CredentialDataSourceImpl.readFromFile(
+        PersistenceResources.certificatePem));
+    AppLogger.logMessage(cert);
+
+    String pri = (await CredentialDataSourceImpl.readFromFile(
+        PersistenceResources.privatekey));
+    AppLogger.logMessage(pri);
+  }
+}
+
+//================================================================
+class Identityvalidator {
+  static Future<bool> isIdentityFileExist() async {
+    String senderEmail =
+        (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+    bool isExist = await CredentialDataSourceImpl.isCredentialsExist(
+        '$senderEmail${PersistenceResources.bixid}');
+    if (isExist) {
+      AppLogger.logMessage("BIXID existed !");
+      return isExist;
+    } else {
+      AppLogger.logMessage("BIXID does not exist !");
+      return isExist;
+    }
+  }
+
+  static Future<bool> isIdentityAddressExist() async {
+    String senderEmail =
+        (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+    String bixid = (await CredentialDataSourceImpl.readFromFile(
+        '$senderEmail${PersistenceResources.bixid}'));
+    if (!isJsonValid(bixid)) {
+      AppLogger.logMessage("Invalid BIXID !");
+    }
+    Map<String, dynamic> bixidMap = jsonDecode(bixid);
+    //bixid
+    String addressTag = bixidMap["Address"]; //: "--------------",
+    if (addressTag.isEmpty) {
+      AppLogger.logMessage(
+          "Please enter address on http://www.demo.bixwallet.com !");
+      return false;
+    } else {
+      return true;
+    }
+  }
+
+  /*static Future<bool> checkOnTheFlyAddressExist(String bixid) async {
+    Map<String, dynamic> bixidMap = jsonDecode(bixid);
+    bool isValid = true;
+    //bixid
+    String error = "";
+    String addressTag = bixidMap["Address"];//: "--------------",
+    if(addressTag.isEmpty){
+      AppLogger.logMessage("Please enter address on http://www.bixwallet.com !");
+      error = "$error Address tag not found.";
+      isValid = false;
+    } 
+    
+    String address1 = bixidMap["address1"];
+    //String address2 = bixidMap["address2"];
+    String state = bixidMap["state"];
+    String city = bixidMap["city"];
+    String zipCode = bixidMap["zipCode"];
+    String country = bixidMap["country"];
+
+    if(address1.isEmpty){
+      error = "$error \nAddress 1 is empty !";
+      isValid = false;
+    }
+
+    if(state.isEmpty){
+      error = "$error \nState is empty !";      
+      isValid = false;
+    }
+
+    if(city.isEmpty){
+      error = "$error \nCity is empty !";      
+      isValid = false;
+    }
+
+    if(zipCode.isEmpty){
+      error = "$error \nZipCode  is empty !";     
+      isValid = false;
+    }
+
+    if(country.isEmpty){
+      error = "$error \nCountry is empty !";      
+      isValid = false;
+    }
+    AppLogger.logMessage("========== Errors in BIX ID Received ==========");
+    AppLogger.logMessage(error);
+    return isValid;
+  }*/
+  static bool isJsonValid(String jsonString) {
+    try {
+      jsonDecode(jsonString); // Attempt to decode the JSON string
+      return true; // If no exception is thrown, it's valid JSON
+    } catch (e) {
+      return false; // If a FormatException occurs, the string is not valid JSON
+    }
+  }
+}
+
+//===================================================
+class FetchCredentials {
+  static Future<String> fetch(BuildContext context, String pin) async {
+    String senderEmail =
+        (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+    bool isExist = await CredentialDataSourceImpl.isCredentialsExist(
+        '$senderEmail${PersistenceResources.bixid}');
+    if (isExist) {
+      AppLogger.logMessage("BIXID and Credentials alreay downloaded !");
+      return "";
+    }
+    AppLogger.logMessage(
+        "BIXID and Credentials do not exisit so downloading !");
+    var credentials;
+    try {
+      credentials = await HttpClientImpl.handleRequest(
+        apiEndpoint: ApiEndpointProvider().wallet.fetchCredentials,
+        body: {"senderEmail": senderEmail, 'sender': 'mobile'},
+        responseConverter: (_) => _,
+      );
+    } catch (e) {
+      AppLogger.logMessage("Error $e");
+      return "Error $e";
+    }
+    if (credentials == null) {
+      AppLogger.logMessage("Credentails are not available !");
+      return "Problems when downloading credentails !";
+    }
+
+    AppLogger.logMessage("Storing BIXID . . . . ");
+    CredentialDataSourceImpl.writeToFile(
+        '$senderEmail${PersistenceResources.bixid}', credentials['data'][0]);
+
+    AppLogger.logMessage("Storing Certificate chain  . . . . ");
+    CredentialDataSourceImpl.writeToFile(
+        PersistenceResources.certificatePem, credentials['data'][1]);
+
+    AppLogger.logMessage("Storing Private key . . . . ");
+
+    String _encryptedPrivateKey = credentials['data'][2];
+    // AppEncryter.encrypt(credentials['data'][2], pin);
+    CredentialDataSourceImpl.writeToFile(
+        PersistenceResources.privatekey, _encryptedPrivateKey);
+
+    return "";
+  }
+}
+
+//=======================================================
+class DataExtractor {
+  static Future<Address?> extractAddress() async {
+    //AppLogger.logMessage("Fetching bixid from identity file !");
+    if (!await Identityvalidator.isIdentityFileExist()) {
+      //AppLogger.logMessage("Bixid does not exist !");
+      return null;
+    }
+
+    //AppLogger.logMessage("Bixid exist and now fetching its contents !");
+    String senderEmail =
+        (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+    String bixid = (await CredentialDataSourceImpl.readFromFile(
+        '$senderEmail${PersistenceResources.bixid}'));
+    //AppLogger.logMessage("Bixid contents fetched and converting into JSON !");
+    Map<String, dynamic> bixidMap = jsonDecode(bixid);
+    //AppLogger.logMessage("Checking 'addressTag' exist !");
+    /*if(!await Identityvalidator.isIdentityAddressExist()){
+      AppLogger.logMessage("'addressTag' does not exist !");
+        return null;
+    }*/
+    //AppLogger.logMessage("Extracting values !");
+    String addressTag = bixidMap["Address"]; //: "--------------",
+    String address1 = bixidMap["address1"];
+    String address2 = bixidMap["address2"];
+    String city = bixidMap["city"];
+    String state = bixidMap["state"];
+    String zipCode = bixidMap["zipCode"];
+    String country = bixidMap["country"];
+    //AppLogger.logMessage("Converting into address object !");
+    Address address =
+        Address(addressTag, address1, address2, city, state, zipCode, country);
+    return address;
+  }
+
+  static Future<String?> extractMobile() async {
+    //AppLogger.logMessage("Fetching bixid from identity file to extract mobile !");
+    if (!await Identityvalidator.isIdentityFileExist()) {
+      //  AppLogger.logMessage("Bixid does not exist !");
+      return null;
+    }
+
+    // AppLogger.logMessage("Bixid exist and now fetching its contents !");
+    String senderEmail =
+        (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+    String bixid = (await CredentialDataSourceImpl.readFromFile(
+        '$senderEmail${PersistenceResources.bixid}'));
+    // AppLogger.logMessage("Bixid contents fetched and converting into JSON !");
+    Map<String, dynamic> bixidMap = jsonDecode(bixid);
+    // AppLogger.logMessage("**************************************");
+    // AppLogger.logMessage(bixidMap);
+    return bixidMap["mobileNumber"];
+  }
+
+  static Future<User?> extractData() async {
+    //AppLogger.logMessage("Fetching bixid from identity file to extract mobile !");
+    if (!await Identityvalidator.isIdentityFileExist()) {
+      //  AppLogger.logMessage("Bixid does not exist !");
+      return null;
+    }
+
+    // AppLogger.logMessage("Bixid exist and now fetching its contents !");
+    String senderEmail =
+        (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+    String bixid = (await CredentialDataSourceImpl.readFromFile(
+        '$senderEmail${PersistenceResources.bixid}'));
+    // AppLogger.logMessage("Bixid contents fetched and converting into JSON !");
+    Map<String, dynamic> bixidMap = jsonDecode(bixid);
+    // AppLogger.logMessage("**************************************");
+    // AppLogger.logMessage(bixidMap);
+
+    User user = User(
+      email: bixidMap['email'],
+      name: '${bixidMap['firstName']} ${bixidMap['lastName']}',
+      mobile: bixidMap['mobileNumber'],
+      id: bixidMap['bixID'],
+    );
+    return user;
+  }
+
+  static updateAddress(Address address) async {
+    //AppLogger.logMessage("Fetching bixid from identity file to extract mobile !");
+
+    // AppLogger.logMessage("Bixid exist and now fetching its contents !");
+    String senderEmail =
+        (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+    String bixid = (await CredentialDataSourceImpl.readFromFile(
+        '$senderEmail${PersistenceResources.bixid}'));
+    // AppLogger.logMessage("Bixid contents fetched and converting into JSON !");
+    Map<String, dynamic> bixidMap = jsonDecode(bixid);
+    // AppLogger.logMessage("**************************************");
+
+    bixidMap["address1"] = address.address1;
+    bixidMap["address2"] = address.address2;
+    bixidMap["city"] = address.city;
+    bixidMap["state"] = address.state;
+    bixidMap["zipCode"] = address.zipCode;
+    await CredentialDataSourceImpl.writeToFile(
+        '$senderEmail${PersistenceResources.bixid}', jsonEncode(bixidMap));
+  }
+}

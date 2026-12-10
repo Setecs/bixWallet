@@ -1,0 +1,66 @@
+# bixWallet - GitHub holds only what Codemagic needs to build the iOS app.
+# The full working copy (backend, keys, Android, Windows, archives) stays on
+# the local PC and is ignored here.
+
+# Not part of the iOS build - kept locally only
+/backend/
+/android/
+/windows/
+/linux/
+/macos/
+/node_modules/
+/package.json
+/package-lock.json
+/firebase.json
+/lib1.zip
+/flutter_0*.png
+/fcm-bakend-test/
+
+# Secrets - never commit
+*.pem
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.env
+.env.*
+
+# Dart / Flutter
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+
+# iOS generated
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/ephemeral/
+ios/Flutter/Flutter.podspec
+ios/Flutter/App.framework
+ios/Flutter/Flutter.framework
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Flutter/.last_build_id
+ios/Runner/GeneratedPluginRegistrant.*
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# IDE and OS
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.code-workspace
+.DS_Store
+*.log
+*.orig
+*.bak
+*.tmp
+*.swp
+*.swo
