@@ -44,4 +44,4 @@ workflows:
         auth: integration
         submit_to_testflight: true
         beta_groups:
-          - Internal Testers                # must exist in the app's TestFlight tab
+          - "Dev - Internal Testing"        # must EXACTLY match the group in the app's TestFlight tab
