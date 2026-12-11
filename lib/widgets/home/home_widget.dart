@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:crypton/crypton.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_barcode_scanner/flutter_barcode_scanner.dart';
+import 'package:wallet/utils/qr_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:wallet/data_source/SharedResourcesManager.dart';
 import 'package:wallet/data_source/auth/auth_data_source.dart';
@@ -366,8 +366,7 @@ class _HomeWidgetState extends State<HomeWidget> {
       () async {
         Navigator.pop(context);
         // ImagePicker().pickImage(source: ImageSource.camera);
-        String barcodeScanRes = await FlutterBarcodeScanner.scanBarcode(
-            "#ff6666", "Cancel", false, ScanMode.QR);
+        String barcodeScanRes = await QrScanner.scan(context);
 
         if (barcodeScanRes.isEmpty) {
           return;

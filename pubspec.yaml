@@ -51,7 +51,7 @@ dependencies:
   crypto: any
   http: any
   provider: any
-  flutter_barcode_scanner: ^2.0.0
+  mobile_scanner: ^7.0.0
   pin_code_fields: ^8.0.1
   flutter_scalable_ocr: ^2.0.0
   google_ml_kit: 
