@@ -106,7 +106,7 @@ class Identityvalidator {
     String addressTag = bixidMap["Address"]; //: "--------------",
     if (addressTag.isEmpty) {
       AppLogger.logMessage(
-          "Please enter address on http://www.demo.bixwallet.com !");
+          "Please enter address on https://bixportal.com !");
       return false;
     } else {
       return true;

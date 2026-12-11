@@ -8,7 +8,7 @@ class SharedResourcesManager {
     sharedResources_.setMainIcon = "assets/app_logo.png";
     sharedResources_.setCoinName = "BIX";
     sharedResources_.setCoinType = "Point";
-    sharedResources_.setWalletPortalURL = "https://demo.bixwallet.com/";
+    sharedResources_.setWalletPortalURL = "https://bixportal.com/";
     sharedResources_.setEnvironment = true;
   }
 
@@ -20,7 +20,7 @@ class SharedResourcesManager {
     sharedResources_.setMainIcon = "assets/app_logo.png";
     sharedResources_.setCoinName = "BIX";
     sharedResources_.setCoinType = "Point";
-    sharedResources_.setWalletPortalURL = "https://demo.bixwallet.com/";
+    sharedResources_.setWalletPortalURL = "https://bixportal.com/";
     sharedResources_.setEnvironment = false;
   }
 

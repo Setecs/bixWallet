@@ -423,7 +423,7 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
             },
             message1: "Not found ",
             message2:
-                "Please login on http://www.demo.bixwallet.com and register address !",
+                "Please login on https://bixportal.com and register address !",
           );
           return;
         }

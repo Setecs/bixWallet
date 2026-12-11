@@ -274,9 +274,9 @@ class HttpClientImpl {
 }
 
 class ApiEndpointProvider {
-  String baseUrl = 'https://demo.bixwallet.com/';
+  String baseUrl = 'https://bixportal.com/';
 
-  ApiEndpointProvider({this.baseUrl = 'https://demo.bixwallet.com/'});
+  ApiEndpointProvider({this.baseUrl = 'https://bixportal.com/'});
   final auth = _ApiAuthEndpoints();
   final wallet = _ApiWalletEndpoints();
 }
