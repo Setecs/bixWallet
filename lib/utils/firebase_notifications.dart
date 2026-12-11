@@ -178,6 +178,19 @@ class FirebaseNotifications {
   }
 
   static Future<String?> getToken() async {
-    return _messaging.getToken();
+    try {
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        String? apns = await _messaging.getAPNSToken();
+        for (int i = 0; apns == null && i < 6; i++) {
+          await Future.delayed(const Duration(milliseconds: 500));
+          apns = await _messaging.getAPNSToken();
+        }
+        if (apns == null) return null;
+      }
+      return await _messaging.getToken();
+    } catch (e) {
+      AppLogger.logMessage("Firebase token not available: $e");
+      return null;
+    }
   }
 }
