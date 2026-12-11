@@ -64,3 +64,6 @@ DerivedData/
 *.tmp
 *.swp
 *.swo
+
+# Pods are resolved fresh on Codemagic (no macOS here to refresh the lock)
+ios/Podfile.lock
