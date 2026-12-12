@@ -37,6 +37,13 @@ class _PasswordSignInScreenState extends State<PasswordSignInScreen> {
   TextEditingController _passWordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
+  String? _loginItem(dynamic value, int index) {
+    final List<String> items = value.toString().split(",");
+    if (index >= items.length) return null;
+    final String item = items[index].trim();
+    return item.isEmpty || item == "-" ? null : item;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -431,7 +438,10 @@ class _PasswordSignInScreenState extends State<PasswordSignInScreen> {
                     key: data['data'][1],
                     mobile: data['data'][0].toString().split(",")[0],
                     name: data['data'][0].toString().split(",")[1],
-                    email: data['data'][3],
+                    email: _loginItem(data['data'][3], 0),
+                    cardProcessor: _loginItem(data['data'][3], 1),
+                    achProcessor: _loginItem(data['data'][3], 2),
+                    rtpProcessor: _loginItem(data['data'][3], 3),
                   );
                   print("=========================================");
                   print(data['data']);

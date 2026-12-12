@@ -69,8 +69,22 @@ class User {
   String? image;
   String? id;
   String? webLogin;
-String? webLoginUrl;
-  User({this.key, this.name, this.mobile, this.email, this.image, this.id,this.webLogin, this.webLoginUrl});
+  String? webLoginUrl;
+  String? cardProcessor;
+  String? achProcessor;
+  String? rtpProcessor;
+  User(
+      {this.key,
+      this.name,
+      this.mobile,
+      this.email,
+      this.image,
+      this.id,
+      this.webLogin,
+      this.webLoginUrl,
+      this.cardProcessor,
+      this.achProcessor,
+      this.rtpProcessor});
 
   User copyWith(
           {String? key,
@@ -80,16 +94,21 @@ String? webLoginUrl;
           String? image,
           String? id,
           String? webLogin,
-          String? webLoginUrl
-          }) =>
+          String? webLoginUrl,
+          String? cardProcessor,
+          String? achProcessor,
+          String? rtpProcessor}) =>
       User(
           key: key ?? this.key,
           name: name ?? this.name,
           mobile: mobile ?? this.mobile,
           email: email ?? this.email,
-          image: image ?? this.email,
-          webLogin: webLogin??this.webLogin,
-          webLoginUrl: webLoginUrl??this.webLoginUrl,
+          image: image ?? this.image,
+          webLogin: webLogin ?? this.webLogin,
+          webLoginUrl: webLoginUrl ?? this.webLoginUrl,
+          cardProcessor: cardProcessor ?? this.cardProcessor,
+          achProcessor: achProcessor ?? this.achProcessor,
+          rtpProcessor: rtpProcessor ?? this.rtpProcessor,
           id: id ?? this.id);
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -100,15 +119,21 @@ String? webLoginUrl;
         email: json["email"],
         image: json["image"],
         webLoginUrl: json["webLoginUrl"],
+        cardProcessor: json["cardProcessor"],
+        achProcessor: json["achProcessor"],
+        rtpProcessor: json["rtpProcessor"],
       );
 
   Map<String, dynamic> toJson() => {
         "key": key,
         "name": name,
-        "webLogin":webLogin,
+        "webLogin": webLogin,
         "mobile": mobile,
         "email": email,
         "image": image,
-        "webLoginUrl":webLoginUrl
+        "webLoginUrl": webLoginUrl,
+        "cardProcessor": cardProcessor,
+        "achProcessor": achProcessor,
+        "rtpProcessor": rtpProcessor
       };
 }
