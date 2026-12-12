@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/http.dart';
+import 'package:http_parser/http_parser.dart';
 import 'package:wallet/data_source/auth/auth_data_source.dart';
 import 'package:wallet/models/error/app_error.dart';
 import 'package:wallet/utils/logger/app_logger.dart';
@@ -148,9 +149,18 @@ class HttpClientImpl {
             if (parts != null) {
               for (int i = 0; i < parts.length; i++) {
                 if (parts.values.toList()[i] != null) {
+                  final partPath = parts.values.toList()[i]!.path;
+                  final lower = partPath.toLowerCase();
+                  MediaType? partType;
+                  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
+                    partType = MediaType('image', 'jpeg');
+                  } else if (lower.endsWith('.png')) {
+                    partType = MediaType('image', 'png');
+                  }
                   reguest.files.add(await http.MultipartFile.fromPath(
                     parts.keys.toList()[i],
-                    parts.values.toList()[i]!.path,
+                    partPath,
+                    contentType: partType,
                   ));
                 }
               }
@@ -312,6 +322,10 @@ class _ApiAuthEndpoints {
       baseUrl: url);
   final ApiEndpoint uploadPhoto = ApiEndpoint(
       path: 'uploadPhoto', method: RequestType.Get, needsAuthorization: true);
+  final ApiEndpoint uploadImage = ApiEndpoint(
+      path: 'uploadImage',
+      method: RequestType.MultiPart,
+      needsAuthorization: true);
 }
 
 class _ApiWalletEndpoints {

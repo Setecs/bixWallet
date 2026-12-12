@@ -9,56 +9,12 @@ import 'package:wallet/utils/app_validators.dart';
 import 'package:wallet/utils/credentials/address_model.dart';
 import 'package:wallet/utils/credentials/persistence_resources.dart';
 import 'package:wallet/utils/file_extension.dart';
+import 'package:wallet/utils/local_photo.dart';
 import 'package:wallet/utils/network/http_client_impl.dart';
 import 'package:wallet/utils/ocr_scanner.dart';
 import 'package:wallet/utils/themes/app_theme.dart';
 import 'package:wallet/widgets/custom_widgets/app_textfields.dart';
 import 'package:wallet/widgets/custom_widgets/dialogs/success_dialog.dart';
-
-void startClient(String email, File file, BuildContext context) async {
-  const String host =
-      '40.142.54.110'; // IP address of the server you want to connect to
-  const int port = 23650; // Port where the server is listening
-
-  try {
-    // Create a socket and connect to the server
-    Socket socket = await Socket.connect(host, port);
-    print('Connected to the server at $host:$port ${await file.length()}');
-
-    // Send data to the server
-    socket.write(
-        "uploadphoto,$email,${await file.length()},${await file.toBase64()}<end>");
-
-    // Listen for responses from the server
-    socket.listen(
-      (data) {
-        Navigator.pop(context);
-        AppDialogImpl.showSuccessDialog(context, () {
-          Navigator.pop(context);
-          // setState(() {});
-        },
-            message1: "Photo successfully captured",
-            message2: "and stored with your Identity");
-      },
-      onDone: () {
-        socket.close(); // Close the socket when done
-      },
-      onError: (error) {
-        Navigator.pop(context);
-        Navigator.pop(context);
-        AppDialogImpl.showSuccessDialog(context, () {
-          Navigator.pop(context);
-          // setState(() {});
-        },
-            message1: "Error while storing",
-            message2: "photo with your Identity");
-        socket.close(); // Close the socket on error
-      },
-    );
-  } catch (e) {
-    print('Failed to connect: $e');
-  }
-}
 
 class PhotoScreen extends StatefulWidget {
   final Function onTap;
@@ -77,6 +33,14 @@ class _PhotoScreenState extends State<PhotoScreen> {
   void initState() {
     super.initState();
     _setAddress();
+    _loadSavedPhoto();
+  }
+
+  _loadSavedPhoto() async {
+    final saved = await LocalPhoto.load();
+    if (saved != null && mounted) {
+      setState(() => file = saved);
+    }
   }
 
   TextEditingController _address1NameController = TextEditingController();
@@ -500,25 +464,24 @@ AppDialogImpl.showFailureDialog(
   _pickImage() async {
     // Socket.connect();
 
-    file = await AppImagePicker.pickSelfie();
+    File? captured = await AppImagePicker.pickSelfie();
 
-    if (file != null) {
+    if (captured != null) {
+      file = (await LocalPhoto.save(captured)) ?? captured;
       User user = UserStorage.getUser();
-      user = user.copyWith(image: await file!.toBase64());
+      user = user.copyWith(image: await captured.toBase64());
       UserStorage.setUser(user);
       setState(() {});
       AppDialogImpl.showLoadingDialog(context);
-      startClient(user.email.toString(), file!, context);
-
-      return;
 
       try {
         Map<String, dynamic> data = await HttpClientImpl.handleRequest(
-            apiEndpoint: ApiEndpointProvider().auth.uploadPhoto,
+            apiEndpoint: ApiEndpointProvider().auth.uploadImage,
             body: {
-              "sender": user.email.toString(),
-              "photo": await file!.toBase64()
+              "senderEmail": user.email.toString(),
+              "sender": "mobile"
             },
+            parts: {"image": captured},
             responseConverter: (_) => _);
         Navigator.pop(context);
         if (data['status'] == "Info" ||
@@ -545,6 +508,13 @@ AppDialogImpl.showFailureDialog(
         AppDialogImpl.showFailureDialog(context, () {
           Navigator.pop(context);
         }, message1: e.message1, message2: e.message2);
+      } catch (e) {
+        Navigator.pop(context);
+        AppDialogImpl.showFailureDialog(context, () {
+          Navigator.pop(context);
+        },
+            message1: "Photo not uploaded",
+            message2: "Please try again later");
       }
     }
   }

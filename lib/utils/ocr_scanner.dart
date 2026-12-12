@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_scalable_ocr/flutter_scalable_ocr.dart';
 import 'package:google_ml_kit/google_ml_kit.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
@@ -100,13 +101,27 @@ class AppImagePicker {
         quality: 30,
       );
       print("File Size: ${File(file!.path).lengthSync()} ${File(result!.path).lengthSync()}");
-      return File(result.path);
+      return _mirrorLikePreview(File(result.path), directory.path);
     }
     if (file != null) {
       return File(file.path);
     }
 
     return null;
+  }
+
+  static Future<File> _mirrorLikePreview(File source, String dir) async {
+    try {
+      final decoded = img.decodeImage(await source.readAsBytes());
+      if (decoded == null) return source;
+      final mirrored = img.flipHorizontal(img.bakeOrientation(decoded));
+      final target = File(path.join(
+          dir, "selfie_${DateTime.now().millisecondsSinceEpoch}.jpg"));
+      await target.writeAsBytes(img.encodeJpg(mirrored, quality: 90));
+      return target;
+    } catch (e) {
+      return source;
+    }
   }
 
   static getFileSize(String filepath, int decimals) async {
