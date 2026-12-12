@@ -467,9 +467,10 @@ AppDialogImpl.showFailureDialog(
     File? captured = await AppImagePicker.pickSelfie();
 
     if (captured != null) {
-      file = (await LocalPhoto.save(captured)) ?? captured;
+      final File small = (await LocalPhoto.save(captured)) ?? captured;
+      file = small;
       User user = UserStorage.getUser();
-      user = user.copyWith(image: await captured.toBase64());
+      user = user.copyWith(image: await small.toBase64());
       UserStorage.setUser(user);
       setState(() {});
       AppDialogImpl.showLoadingDialog(context);
@@ -481,7 +482,7 @@ AppDialogImpl.showFailureDialog(
               "senderEmail": user.email.toString(),
               "sender": "mobile"
             },
-            parts: {"image": captured},
+            parts: {"image": small},
             responseConverter: (_) => _);
         Navigator.pop(context);
         if (data['status'] == "Info" ||
