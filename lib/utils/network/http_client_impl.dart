@@ -62,18 +62,13 @@ class HttpClientImpl {
       (body0 as Map<String, String>)
           .addAll({"authorizationKey": UserStorage.getUser().key ?? ""});
     }
-    if (apiEndpoint.path != null) {
-      url = Uri.parse((apiEndpoint.baseUrl ?? ApiEndpointProvider().baseUrl) +
-              apiEndpoint.path!)
-          .replace(
-        queryParameters: body,
-      );
-    } else {
-      url = Uri.parse((apiEndpoint.baseUrl ?? ApiEndpointProvider().baseUrl))
-          .replace(
-        queryParameters: body,
-      );
-    }
+    String baseWithPath = (apiEndpoint.baseUrl ?? ApiEndpointProvider().baseUrl) +
+        (apiEndpoint.path ?? '');
+    String query = body.entries
+        .map((e) =>
+            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .join('&');
+    url = Uri.parse(query.isEmpty ? baseWithPath : '$baseWithPath?$query');
     // print(url);
     String urlWithCorrectEncoding = url.toString().replaceAll('+', '%20');
     url = Uri.parse(urlWithCorrectEncoding);

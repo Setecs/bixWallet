@@ -386,7 +386,7 @@ class _PasswordSignInScreenState extends State<PasswordSignInScreen> {
                         await AppEncryter.hash(_passWordController.text),
                     "sender": "mobile",
                     "firebase_token":
-                        (await FirebaseNotifications.getToken()) ?? ""
+                        (await FirebaseNotifications.getToken()) ?? "-"
                   },
                   responseConverter: (_) => _);
 
