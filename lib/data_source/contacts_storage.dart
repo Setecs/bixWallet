@@ -32,9 +32,14 @@ class ContactStorage {
       Map<String, dynamic> data, Map<dynamic, dynamic> oldData) {
     List<String> _contacts = sharedPreferences.getStringList(keyData) ?? [];
     int index = _contacts.indexOf(jsonEncode(oldData));
-    data['partnerEmail'] = data['partnerEmail'].toString().split(',')[1];
-    data['partnerName'] = data['partnerEmail'].toString().split(',')[0];
-    _contacts[index] = jsonEncode(data);
+    List<String> nameAndEmail = data['partnerEmail'].toString().split(',');
+    data['partnerName'] = nameAndEmail[0];
+    data['partnerEmail'] = nameAndEmail[1];
+    if (index < 0) {
+      _contacts.add(jsonEncode(data));
+    } else {
+      _contacts[index] = jsonEncode(data);
+    }
     sharedPreferences.setStringList(keyData, _contacts);
   }
 

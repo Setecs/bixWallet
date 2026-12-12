@@ -192,7 +192,7 @@ class _MemberShipScreenState extends State<MemberShipScreen> {
       key: _formKey,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
-          "Fetch Contacts",
+          _selectedpartner == null ? "Fetch Contact" : "Refresh Contact",
           style: Theme.of(context)
               .textTheme
               .bodyMedium!
@@ -425,7 +425,7 @@ class _MemberShipScreenState extends State<MemberShipScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _buildButtton1(
-          'Fetch Contacts',
+          _selectedpartner == null ? 'Fetch Contact' : 'Refresh Contact',
           () => _handleNext(),
         ),
         _buildButtton1(
@@ -617,7 +617,7 @@ class _MemberShipScreenState extends State<MemberShipScreen> {
             (MediaQuery.sizeOf(context).width - 60.w) / 3,
             selectedItem == 0),
         _buildButtton(
-            'Edit',
+            'Refresh',
             () => setState(() {
                   _selectedpartner = null;
                   selectedItem = 1;
