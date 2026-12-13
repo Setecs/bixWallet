@@ -38,23 +38,11 @@ class _WalletScreenState extends State<WalletScreen> {
   int _transactionListType = 0;
   bool _isLoading = false;
 
-  checkCardProcessor(BuildContext context, Function function) {
-    bool hasCardProcessorDeactivated = UserStorage.getUser().email?.split(',')[2] == '-';
-
-    if (hasCardProcessorDeactivated) {
-      AppDialogImpl.showFailureDialog(
-        context,
-        () {
-          Navigator.pop(context);
-        },
-        message1: "Bank Account is not configured",
-        message2: "Bank Account payments can not be performed",
-      );
-      return;
-    } else {
-      function();
-    }
-  }
+  bool _configured(String? name) =>
+      name != null && name.trim().isNotEmpty && name.trim() != '-';
+  bool get _cardOn => _configured(UserStorage.getUser().cardProcessor);
+  bool get _achOn => _configured(UserStorage.getUser().achProcessor);
+  bool get _rtpOn => _configured(UserStorage.getUser().rtpProcessor);
 
   @override
   void initState() {
@@ -241,25 +229,34 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   _buildThreeButton() {
+    final double total = MediaQuery.sizeOf(context).width - 60.w;
+    final bool showCards = _cardOn;
+    final bool showBank = _achOn || _rtpOn;
+    final int count = 1 + (showCards ? 1 : 0) + (showBank ? 1 : 0);
+    final double small = count == 3 ? total * .29 : total * .48;
+    final double large = count == 3 ? total * .42 : total * .48;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisAlignment: count == 1
+          ? MainAxisAlignment.start
+          : MainAxisAlignment.spaceBetween,
       children: [
         _buildButtton(
             '${SharedResourcesManager.sharedResources_.coinType()}s',
             () => _launchButtonActions(ThreeButtonType.coins),
-            (MediaQuery.sizeOf(context).width - 60.w) * .29,
+            small,
             selectedItem == 0),
-        _buildButtton(
-            'Cards',
-            () => _launchButtonActions(ThreeButtonType.cards),
-            (MediaQuery.sizeOf(context).width - 60.w) * .29,
-            selectedItem == 1),
-        _buildButtton('Bank Accounts', () {
-          checkCardProcessor(context, () {
-            _launchButtonActions(ThreeButtonType.bankAccount);
-          });
-          
-        }, (MediaQuery.sizeOf(context).width - 60.w) * .42, selectedItem == 2)
+        if (showCards)
+          _buildButtton(
+              'Cards',
+              () => _launchButtonActions(ThreeButtonType.cards),
+              small,
+              selectedItem == 1),
+        if (showBank)
+          _buildButtton(
+              'Bank Accounts',
+              () => _launchButtonActions(ThreeButtonType.bankAccount),
+              large,
+              selectedItem == 2),
       ],
     );
   }
@@ -512,46 +509,48 @@ class _WalletScreenState extends State<WalletScreen> {
           // SizedBox(
           //   height: 3.h,
           // ),
-          _buildListTile('Buy with Credit Card', ImageStorage.list, () async {
-            if (!await CredentialDataSourceImpl.isCredentialsExist(
-                PersistenceResources.bankCard)) {
-              AppDialogImpl.showInfoDialog(
-                context,
-                () {
-                  Navigator.pop(context);
-                },
-                message1: 'You must first register bank card',
-                message2: 'before buying BIX Points.',
+          if (_cardOn) ...[
+            _buildListTile('Buy with Credit Card', ImageStorage.list, () async {
+              if (!await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.bankCard)) {
+                AppDialogImpl.showInfoDialog(
+                  context,
+                  () {
+                    Navigator.pop(context);
+                  },
+                  message1: 'You must first register bank card',
+                  message2: 'before buying BIX Points.',
+                );
+                return;
+              }
+              Route route = MaterialPageRoute(
+                builder: (_) => BuyCoinsWithBankCardScreen(
+                  balance: _walletDetail[0].isEmpty
+                      ? 0
+                      : double.tryParse(_walletDetail[0].toString()) ?? 0,
+                  isBank: false,
+                ),
               );
-              return;
-            }
-            Route route = MaterialPageRoute(
-              builder: (_) => BuyCoinsWithBankCardScreen(
-                balance: _walletDetail[0].isEmpty
-                    ? 0
-                    : double.tryParse(_walletDetail[0].toString()) ?? 0,
-                isBank: false,
-              ),
-            );
-            Navigator.push(context, route);
-          }),
-          SizedBox(
-            height: 3.h,
-          ),
-          _buildListTile('Buy with Bank Account', ImageStorage.file, () async {
-            if (!await CredentialDataSourceImpl.isCredentialsExist(
-                PersistenceResources.bankAccount)) {
-              AppDialogImpl.showInfoDialog(
-                context,
-                () {
-                  Navigator.pop(context);
-                },
-                message1: 'You must first register bank account',
-                message2: 'before buying BIX Points.',
-              );
-              return;
-            }
-            checkCardProcessor(context, () {
+              Navigator.push(context, route);
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
+          if (_achOn) ...[
+            _buildListTile('Buy with Bank Account', ImageStorage.file, () async {
+              if (!await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.bankAccount)) {
+                AppDialogImpl.showInfoDialog(
+                  context,
+                  () {
+                    Navigator.pop(context);
+                  },
+                  message1: 'You must first register bank account',
+                  message2: 'before buying BIX Points.',
+                );
+                return;
+              }
               Route route = MaterialPageRoute(
                 builder: (_) => BuyCoinsWithBankCardScreen(
                   balance: _walletDetail[0].isEmpty
@@ -561,11 +560,11 @@ class _WalletScreenState extends State<WalletScreen> {
                 ),
               );
               Navigator.push(context, route);
-            });
-          }),
-          SizedBox(
-            height: 3.h,
-          ),
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
           // _buildListTile('Request Return', ImageStorage.file, () async {
           //   _showNotImplemented('Request Return');
           // }),
@@ -725,59 +724,65 @@ class _WalletScreenState extends State<WalletScreen> {
     return Container(
       child: Column(
         children: [
-          _buildListTile('Issue Invoice', ImageStorage.file, () async {
-            Route route = MaterialPageRoute(
-              builder: (_) => RequestInvoiceScreen(
-                balance: 0.0 ??
-                    (_walletDetail[0].isEmpty
-                        ? 0
-                        : double.tryParse(_walletDetail[0].toString())),
-              ),
-            );
-            Navigator.push(context, route);
-          }),
-          SizedBox(
-            height: 3.h,
-          ),
-          _buildListTile('Make Payment (ACH)', ImageStorage.list, () async {
-            if (!await CredentialDataSourceImpl.isCredentialsExist(
-                PersistenceResources.bankAccount)) {
-              AppDialogImpl.showInfoDialog(
-                context,
-                () {
-                  Navigator.pop(context);
-                },
-                message1: 'Bank Account is not registered',
-                message2: 'Register new Bank Account',
+          if (_achOn) ...[
+            _buildListTile('Issue Invoice', ImageStorage.file, () async {
+              Route route = MaterialPageRoute(
+                builder: (_) => RequestInvoiceScreen(
+                  balance: 0.0 ??
+                      (_walletDetail[0].isEmpty
+                          ? 0
+                          : double.tryParse(_walletDetail[0].toString())),
+                ),
               );
-              return;
-            }
-            String bankData = await CredentialDataSourceImpl.readFromFile(
-                PersistenceResources.bankAccount);
-            List<String> accountDataList = bankData.split(';');
-            Map<String, String> body_ = {};
-            Route route = MaterialPageRoute(
-              builder: (_) => StoredDataMakePaymentScreen(
-                isFromQR: false,
-                body_: body_,
-                balance: _walletDetail[0].isEmpty
-                    ? 0
-                    : double.tryParse(_walletDetail[0].toString()) ?? 0,
-                bankaccountname: accountDataList.first,
-                transactionType: TransactionType.bank,
-              ),
-            );
-            Navigator.push(context, route);
-          }),
-          SizedBox(
-            height: 3.h,
-          ),
-          // _buildListTile('Pay with Debit Card', ImageStorage.file, () async {
-          //   _showNotImplemented('Pay with Debit Card');
-          // }),
-          // SizedBox(
-          //   height: 3.h,
-          // ),
+              Navigator.push(context, route);
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
+          if (_achOn) ...[
+            _buildListTile('Make Payment (ACH)', ImageStorage.list, () async {
+              if (!await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.bankAccount)) {
+                AppDialogImpl.showInfoDialog(
+                  context,
+                  () {
+                    Navigator.pop(context);
+                  },
+                  message1: 'Bank Account is not registered',
+                  message2: 'Register new Bank Account',
+                );
+                return;
+              }
+              String bankData = await CredentialDataSourceImpl.readFromFile(
+                  PersistenceResources.bankAccount);
+              List<String> accountDataList = bankData.split(';');
+              Map<String, String> body_ = {};
+              Route route = MaterialPageRoute(
+                builder: (_) => StoredDataMakePaymentScreen(
+                  isFromQR: false,
+                  body_: body_,
+                  balance: _walletDetail[0].isEmpty
+                      ? 0
+                      : double.tryParse(_walletDetail[0].toString()) ?? 0,
+                  bankaccountname: accountDataList.first,
+                  transactionType: TransactionType.bank,
+                ),
+              );
+              Navigator.push(context, route);
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
+          if (_rtpOn) ...[
+            _buildListTile('Pay with Debit Card', ImageStorage.file, () async {
+              _showNotImplemented('Pay with Debit Card');
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
           // _buildListTile('Fetch Payment', ImageStorage.list, () async {
           //   _showNotImplemented('Fetch Payment');
           // }),
@@ -796,61 +801,69 @@ class _WalletScreenState extends State<WalletScreen> {
           // SizedBox(
           //   height: 3.h,
           // ),
-          _buildListTile('Register Bank Account', ImageStorage.list, () async {
-            if (await CredentialDataSourceImpl.isCredentialsExist(
-                PersistenceResources.bankAccount)) {
-              String? data = await CredentialDataSourceImpl.readFromFile(
-                  PersistenceResources.bankAccountDetail);
-              AppDialogImpl.showInfoDialogBankAccount(context, () {
-                Navigator.pop(context);
-              },
-                  message1: 'Bank Account already registered !',
-                  message2: 'Delete it before registration. ',
-                  data: data);
-              return;
-            }
-            Route route = MaterialPageRoute(
-              builder: (_) => const RegisterBankAccountScreen(),
-            );
-            Navigator.push(context, route);
-          }),
-          SizedBox(
-            height: 3.h,
-          ),
-          _buildListTile('Delete Bank Account', ImageStorage.file, () async {
-            //=================================================================================
-            String? data = await CredentialDataSourceImpl.readFromFile(
-                PersistenceResources.bankAccountDetail);
-            if (await CredentialDataSourceImpl.isCredentialsExist(
-                PersistenceResources.bankAccount)) {
-              _deleteBADialog(context, data);
-              return;
-            } else {
-              AppDialogImpl.showInfoDialog(
-                context,
-                () {
+          if (_achOn) ...[
+            _buildListTile('Register Bank Account', ImageStorage.list, () async {
+              if (await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.bankAccount)) {
+                String? data = await CredentialDataSourceImpl.readFromFile(
+                    PersistenceResources.bankAccountDetail);
+                AppDialogImpl.showInfoDialogBankAccount(context, () {
                   Navigator.pop(context);
                 },
-                message1: 'The Account is not registered !',
-                message2: 'It can not be deleted.',
+                    message1: 'Bank Account already registered !',
+                    message2: 'Delete it before registration. ',
+                    data: data);
+                return;
+              }
+              Route route = MaterialPageRoute(
+                builder: (_) => const RegisterBankAccountScreen(),
               );
-            }
-          }),
-          SizedBox(
-            height: 3.h,
-          ),
-          // _buildListTile('Register Debit Card', ImageStorage.list, () async {
-          //   _showNotImplemented('Register Debit Card');
-          // }),
-          // SizedBox(
-          //   height: 3.h,
-          // ),
-          // _buildListTile('Delete Debit Card', ImageStorage.file, () async {
-          //   _showNotImplemented('Delete Debit Card');
-          // }),
-          // SizedBox(
-          //   height: 3.h,
-          // ),
+              Navigator.push(context, route);
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
+          if (_achOn) ...[
+            _buildListTile('Delete Bank Account', ImageStorage.file, () async {
+              //=================================================================================
+              String? data = await CredentialDataSourceImpl.readFromFile(
+                  PersistenceResources.bankAccountDetail);
+              if (await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.bankAccount)) {
+                _deleteBADialog(context, data);
+                return;
+              } else {
+                AppDialogImpl.showInfoDialog(
+                  context,
+                  () {
+                    Navigator.pop(context);
+                  },
+                  message1: 'The Account is not registered !',
+                  message2: 'It can not be deleted.',
+                );
+              }
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
+          if (_rtpOn) ...[
+            _buildListTile('Register Debit Card', ImageStorage.list, () async {
+              _showNotImplemented('Register Debit Card');
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
+          if (_rtpOn) ...[
+            _buildListTile('Delete Debit Card', ImageStorage.file, () async {
+              _showNotImplemented('Delete Debit Card');
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
           _buildListTile('List Transactions', ImageStorage.list, () async {
             setState(() {
               selectedItem = -1;
