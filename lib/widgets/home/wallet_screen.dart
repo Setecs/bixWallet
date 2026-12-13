@@ -565,6 +565,14 @@ class _WalletScreenState extends State<WalletScreen> {
               height: 3.h,
             ),
           ],
+          if (_rtpOn) ...[
+            _buildListTile('Buy with Debit Card', ImageStorage.list, () async {
+              _showNotImplemented('Buy with Debit Card');
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
           // _buildListTile('Request Return', ImageStorage.file, () async {
           //   _showNotImplemented('Request Return');
           // }),
