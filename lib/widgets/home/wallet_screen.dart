@@ -503,12 +503,14 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
-          // _buildListTile('Pay to Bank Account', ImageStorage.file, () async {
-          //   _showNotImplemented('Pay to Bank Account');
-          // }),
-          // SizedBox(
-          //   height: 3.h,
-          // ),
+          if (_achOn) ...[
+            _buildListTile('Pay to Bank Account', ImageStorage.file, () async {
+              _showNotImplemented('Pay to Bank Account');
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
           if (_cardOn) ...[
             _buildListTile('Buy with Credit Card', ImageStorage.list, () async {
               if (!await CredentialDataSourceImpl.isCredentialsExist(
@@ -573,6 +575,7 @@ class _WalletScreenState extends State<WalletScreen> {
               height: 3.h,
             ),
           ],
+          // Portal only (bixSystem.html), never released in bixWallet: Request Return, Process Return, Cash-out
           // _buildListTile('Request Return', ImageStorage.file, () async {
           //   _showNotImplemented('Request Return');
           // }),
@@ -648,6 +651,7 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
+          // Portal only (bixSystem.html), never released in bixWallet: Request Return, Process Return
           // _buildListTile('Request Return', ImageStorage.list, () async {
           //   _showNotImplemented('Request Return');
           // }),
@@ -704,18 +708,18 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
-          // _buildListTile('Daily Report', ImageStorage.file, () async {
-          //   _showNotImplemented('Daily Report');
-          // }),
-          // SizedBox(
-          //   height: 3.h,
-          // ),
-          // _buildListTile('Monthly Report', ImageStorage.list, () async {
-          //   _showNotImplemented('Monthly Report');
-          // }),
-          // SizedBox(
-          //   height: 3.h,
-          // ),
+          _buildListTile('Daily Report', ImageStorage.file, () async {
+            _showNotImplemented('Daily Report');
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
+          _buildListTile('Monthly Report', ImageStorage.list, () async {
+            _showNotImplemented('Monthly Report');
+          }),
+          SizedBox(
+            height: 3.h,
+          ),
           _buildListTile('List Transactions', ImageStorage.list, () async {
             setState(() {
               selectedItem = -1;
@@ -791,12 +795,15 @@ class _WalletScreenState extends State<WalletScreen> {
               height: 3.h,
             ),
           ],
-          // _buildListTile('Fetch Payment', ImageStorage.list, () async {
-          //   _showNotImplemented('Fetch Payment');
-          // }),
-          // SizedBox(
-          //   height: 3.h,
-          // ),
+          if (_achOn) ...[
+            _buildListTile('Fetch Payment', ImageStorage.list, () async {
+              _showNotImplemented('Fetch Payment');
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
+          // Portal only (bixSystem.html), never released in bixWallet: Request Return, Process Return
           // _buildListTile('Request Return', ImageStorage.file, () async {
           //   _showNotImplemented('Request Return');
           // }),
@@ -858,7 +865,22 @@ class _WalletScreenState extends State<WalletScreen> {
           ],
           if (_rtpOn) ...[
             _buildListTile('Register Debit Card', ImageStorage.list, () async {
-              _showNotImplemented('Register Debit Card');
+              if (await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.debitCard)) {
+                String? data = await CredentialDataSourceImpl.readFromFile(
+                    PersistenceResources.debitCardDetail);
+                AppDialogImpl.showInfoDialogBankCard(context, () {
+                  Navigator.pop(context);
+                },
+                    message1: 'Card already registered !',
+                    message2: 'Delete it before registration. ',
+                    data: data);
+                return;
+              }
+              Route route = MaterialPageRoute(
+                builder: (_) => const RegisterCardScreen(isDebit: true),
+              );
+              Navigator.push(context, route);
             }),
             SizedBox(
               height: 3.h,

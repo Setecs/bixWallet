@@ -363,8 +363,12 @@ class _ApiWalletEndpoints {
       method: RequestType.Get,
       needsAuthorization: true);
 
-  final ApiEndpoint bankCardsRegisterBankCard = ApiEndpoint(
-      path: 'bankCardsRegisterBankCard',
+  final ApiEndpoint bankCardsRegisterCreditCard = ApiEndpoint(
+      path: 'bankCardsRegisterCreditCard',
+      method: RequestType.Get,
+      needsAuthorization: true);
+  final ApiEndpoint bankAccountsRegisterDebitCard = ApiEndpoint(
+      path: 'bankAccountsRegisterDebitCard',
       method: RequestType.Get,
       needsAuthorization: true);
   final ApiEndpoint bankCardsCardPayment = ApiEndpoint(

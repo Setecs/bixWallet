@@ -17,6 +17,8 @@ class PersistenceResources {
   static String bankAccount = "bankaccount.file";
   static String bankCardDetail = "bankcardDetail.file";
   static String bankAccountDetail = "bankaccountDetail.file";
+  static String debitCard = "debitcard.file";
+  static String debitCardDetail = "debitcardDetail.file";
 }
 
 //=================================================================
@@ -43,7 +45,7 @@ class CredentialDataSourceImpl {
 
   static writeToFile(String fileName, String data) async {
     final file = await getLocalFile(fileName);
-    file.writeAsString(data);
+    await file.writeAsString(data, flush: true);
   }
 
   static Future<String> readFromFile(String fileName) async {
@@ -199,20 +201,29 @@ class FetchCredentials {
       return "Problems when downloading credentails !";
     }
 
-    AppLogger.logMessage("Storing BIXID . . . . ");
-    CredentialDataSourceImpl.writeToFile(
-        '$senderEmail${PersistenceResources.bixid}', credentials['data'][0]);
+    if (credentials['status'] == 'Info' ||
+        credentials['status'] == 'Error' ||
+        credentials['data'] is! List ||
+        (credentials['data'] as List).length < 3) {
+      return "Problems when downloading credentails !";
+    }
+    final List data = credentials['data'];
+    final dynamic chain = data[1];
+    final String certificateChain = chain is List
+        ? chain.map((c) => c.toString().trim()).join('\n')
+        : chain.toString();
 
     AppLogger.logMessage("Storing Certificate chain  . . . . ");
-    CredentialDataSourceImpl.writeToFile(
-        PersistenceResources.certificatePem, credentials['data'][1]);
+    await CredentialDataSourceImpl.writeToFile(
+        PersistenceResources.certificatePem, certificateChain);
 
     AppLogger.logMessage("Storing Private key . . . . ");
+    await CredentialDataSourceImpl.writeToFile(
+        PersistenceResources.privatekey, data[2].toString());
 
-    String _encryptedPrivateKey = credentials['data'][2];
-    // AppEncryter.encrypt(credentials['data'][2], pin);
-    CredentialDataSourceImpl.writeToFile(
-        PersistenceResources.privatekey, _encryptedPrivateKey);
+    AppLogger.logMessage("Storing BIXID . . . . ");
+    await CredentialDataSourceImpl.writeToFile(
+        '$senderEmail${PersistenceResources.bixid}', data[0].toString());
 
     return "";
   }

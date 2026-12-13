@@ -79,7 +79,7 @@
 	</array>
 	
 <key>NSCameraUsageDescription</key>
-<string>Scan QR code to make payment</string>
+<string>The camera is used to scan QR codes for payments, scan your card when registering it, and take your profile photo.</string>
 
 <key>com.apple.developer.nfc.readersession.felica.systemcodes</key>
 	<array>

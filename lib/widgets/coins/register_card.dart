@@ -1,8 +1,13 @@
 // ignore_for_file: use_build_context_synchronously
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_ml_kit/google_ml_kit.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:wallet/utils/card_text_parser.dart';
 import 'package:wallet/data_source/auth/auth_data_source.dart';
 import 'package:wallet/utils/app_validators.dart';
 import 'package:wallet/utils/credentials/address_model.dart';
@@ -21,7 +26,9 @@ import 'package:wallet/widgets/home/home_widget.dart';
 enum ButtonActionType { next, cancel }
 
 class RegisterCardScreen extends StatefulWidget {
-  const RegisterCardScreen({super.key});
+  const RegisterCardScreen({super.key, this.isDebit = false});
+
+  final bool isDebit;
 
   @override
   State<RegisterCardScreen> createState() => _RegisterCardState();
@@ -45,8 +52,14 @@ class _RegisterCardState extends State<RegisterCardScreen> {
   final TextEditingController _passWordController = TextEditingController();
 
   final _formKey = GlobalKey<FormState>();
+
+  String get _cardFile => widget.isDebit
+      ? PersistenceResources.debitCard
+      : PersistenceResources.bankCard;
+  String get _cardDetailFile => widget.isDebit
+      ? PersistenceResources.debitCardDetail
+      : PersistenceResources.bankCardDetail;
   String? userEmail;
-  String? _selectedOption;
 
   @override
   void initState() {
@@ -81,7 +94,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
                   height: 30.h,
                 ),
                 Text(
-                  "Register Card",
+                  widget.isDebit ? "Register Debit Card" : "Register Credit Card",
                   style: Theme.of(context)
                       .textTheme
                       .bodyMedium!
@@ -288,53 +301,6 @@ class _RegisterCardState extends State<RegisterCardScreen> {
         SizedBox(
           height: 5.h,
         ),
-        Row(children: [
-          Text(
-            'Card Type:',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium!
-                .copyWith(fontWeight: FontWeight.bold),
-          ),
-          SizedBox(
-            width: 15.w,
-          ),
-          Radio(
-              value: 'Credit',
-              groupValue: _selectedOption,
-              onChanged: (String? value) {
-                setState(() {
-                  _selectedOption = value;
-                });
-              }),
-          Text(
-            'Credit',
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium!
-                .copyWith(fontSize: 16, fontWeight: FontWeight.normal),
-          ),
-          Radio(
-              value: 'Debit',
-              groupValue: _selectedOption,
-              onChanged: (String? value) {
-                setState(() {
-                  _selectedOption = value;
-                });
-              }),
-          Text(
-            'Debit',
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium!
-                .copyWith(fontSize: 16, fontWeight: FontWeight.normal),
-          ),
-        ]),
-        SizedBox(
-          height: 5.h,
-        ),
         AppTextField(
           hint: 'PIN (8 digits)',
           controller: _passWordController,
@@ -364,18 +330,91 @@ class _RegisterCardState extends State<RegisterCardScreen> {
   }
 
   _addActions() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    return Column(
       children: [
-        _buildButtton(
-          'Register',
-          () => _launchButtonActions(ButtonActionType.next),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            _buildButtton(
+              'Register',
+              () => _launchButtonActions(ButtonActionType.next),
+            ),
+            _buildButtton(
+              'Cancel',
+              () => _launchButtonActions(ButtonActionType.cancel),
+            )
+          ],
         ),
-        _buildButtton(
-          'Cancel',
-          () => _launchButtonActions(ButtonActionType.cancel),
-        )
+        SizedBox(
+          height: 10.h,
+        ),
+        _buildButtton('Scan Card', () => _scanCard()),
       ],
+    );
+  }
+
+  _scanCard() async {
+    FocusScope.of(context).unfocus();
+    _clearTheValues();
+    final XFile? photo =
+        await ImagePicker().pickImage(source: ImageSource.camera);
+    if (photo == null) return;
+    AppDialogImpl.showLoadingDialog(context);
+
+    final List<String> lines = [];
+    final TextRecognizer recognizer =
+        TextRecognizer(script: TextRecognitionScript.latin);
+    try {
+      final RecognizedText recognized =
+          await recognizer.processImage(InputImage.fromFilePath(photo.path));
+      for (final TextBlock block in recognized.blocks) {
+        for (final TextLine line in block.lines) {
+          lines.add(line.text);
+        }
+      }
+    } catch (_) {
+    } finally {
+      await recognizer.close();
+      try {
+        await File(photo.path).delete();
+      } catch (_) {}
+    }
+
+    String? userName;
+    try {
+      userName = (await DataExtractor.extractData())?.name;
+    } catch (_) {}
+    final ScannedCard card = CardTextParser.parse(lines, userName: userName);
+
+    final List<String> filled = [];
+    bool fill(TextEditingController controller, String? value) {
+      if (value == null || value.isEmpty || controller.text.isNotEmpty) {
+        return false;
+      }
+      controller.text = value;
+      return true;
+    }
+
+    setState(() {
+      if (fill(_cardOwnerController, card.owner)) filled.add('Card Owner');
+      if (fill(_companyController, card.company)) filled.add('Company');
+      if (fill(_cardNumberController, card.cardNumber)) filled.add('Card Number');
+      final bool month = fill(_mmController, card.expiryMonth);
+      final bool year = fill(_yyController, card.expiryYear);
+      if (month || year) filled.add('Expiration');
+      if (fill(_cvvController, card.cvv)) filled.add('CVV');
+    });
+
+    Navigator.pop(context);
+    AppDialogImpl.showInfoDialog(
+      context,
+      () {
+        Navigator.pop(context);
+      },
+      message1: filled.isEmpty
+          ? 'Nothing new recognized on the card !'
+          : 'Scanned: ${filled.join(', ')}',
+      message2: 'Check all fields before Register.',
     );
   }
 
@@ -404,13 +443,10 @@ class _RegisterCardState extends State<RegisterCardScreen> {
   }
 
   _createJSON(String sender, Address? address, String? mobileNumber) {
-    if (_selectedOption == null || _selectedOption!.isEmpty) {
-      _selectedOption = "";
-    }
-
     Map<String, String> body = {
       'senderEmail': sender,
-      'cardFriendlyName': _cardNameController.text,
+      widget.isDebit ? 'debitCardFriendlyName' : 'cardFriendlyName':
+          _cardNameController.text,
       'cardOwner': _cardOwnerController.text,
       'company':
           (_companyController.text.isEmpty) ? '-' : _companyController.text,
@@ -418,7 +454,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
       'cardCVV': _cvvController.text,
       'expirationMonth': _mmController.text,
       'expirationYear': '20${_yyController.text}',
-      'cardType': _selectedOption!.toLowerCase().toString(),
+      'cardType': widget.isDebit ? 'Debit' : 'Credit',
       'sender': 'mobile',
       // 'cardProcessor': 'nuvei',
       // 'address1': address!.address1, //'5801 Nicholson Ln',
@@ -445,26 +481,16 @@ class _RegisterCardState extends State<RegisterCardScreen> {
     FocusScope.of(context).unfocus();
 
     if (_formKey.currentState!.validate()) {
-      if (_selectedOption == null || _selectedOption!.isEmpty) {
-        AppDialogImpl.showFailureDialog(
-          context,
-          () {
-            Navigator.pop(context);
-          },
-          message1: 'Card type selection !',
-          message2: 'Please select card type. ',
-        );
-        return;
-      }
       //===================================================
-      if (await CredentialDataSourceImpl.isCredentialsExist(
-          PersistenceResources.bankCard)) {
+      if (await CredentialDataSourceImpl.isCredentialsExist(_cardFile)) {
         AppDialogImpl.showFailureDialog(
           context,
           () {
             Navigator.pop(context);
           },
-          message1: 'Bank Card is already registered !',
+          message1: widget.isDebit
+              ? 'Debit Card is already registered !'
+              : 'Credit Card is already registered !',
           message2: 'Delete current Card and register new Card.',
         );
         return;
@@ -508,7 +534,9 @@ class _RegisterCardState extends State<RegisterCardScreen> {
         AppLogger.logMessage(updatedBody.toString());
         //============================================================
         Map<String, dynamic> data = await HttpClientImpl.handleRequest(
-            apiEndpoint: ApiEndpointProvider().wallet.bankCardsRegisterBankCard,
+            apiEndpoint: widget.isDebit
+                ? ApiEndpointProvider().wallet.bankAccountsRegisterDebitCard
+                : ApiEndpointProvider().wallet.bankCardsRegisterCreditCard,
             body: updatedBody,
             responseConverter: (_) => _);
         Navigator.pop(context);
@@ -539,10 +567,9 @@ AppDialogImpl.showFailureDialog(
           AppLogger.logMessage(
               "*****************************************************");
           AppLogger.logMessage(secureCard);
+          CredentialDataSourceImpl.writeToFile(_cardFile, data['data'][0]);
           CredentialDataSourceImpl.writeToFile(
-              PersistenceResources.bankCard, data['data'][0]);
-CredentialDataSourceImpl.writeToFile(
-              PersistenceResources.bankCardDetail, data['data'][1]);
+              _cardDetailFile, data['data'][1]);
           AppDialogImpl.showSuccessDialog(
             context,
             () {
