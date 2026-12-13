@@ -33,7 +33,8 @@ void showResultDialog(BuildContext context, String message) {
     barrierDismissible: false,
     builder: (BuildContext context) {
       return AlertDialog(
-        title: const Text('Result'),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
+          title: const Text('Result'),
         content: Text(message),
         actions: [
           ElevatedButton(

@@ -11,11 +11,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -67,11 +68,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -156,11 +158,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -208,11 +211,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -298,11 +302,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
                 child: Container(
                   // color: Colors.pink,
                   child: Column(
@@ -395,11 +400,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -451,11 +457,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
             backgroundColor: Colors.white,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
             child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+              padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(
                   "Bank Account",
@@ -541,11 +548,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
             backgroundColor: Colors.white,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
             child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+              padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(
                   "Bank Card",
@@ -635,11 +643,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -693,11 +702,12 @@ class AppDialogImpl {
     showDialog(
         context: context,
         builder: (_) => Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.all(Radius.circular(5.0.r))),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 20.h),
+                padding: EdgeInsets.symmetric(vertical: 30.h, horizontal: 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

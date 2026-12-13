@@ -462,6 +462,17 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
+  _showNotImplemented(String function) {
+    AppDialogImpl.showInfoDialog(
+      context,
+      () {
+        Navigator.pop(context);
+      },
+      message1: '$function',
+      message2: 'is not implemented yet.',
+    );
+  }
+
   _displayCoinstData() {
     return Container(
       child: Column(
@@ -496,12 +507,12 @@ class _WalletScreenState extends State<WalletScreen> {
             height: 3.h,
           ),
           // _buildListTile('Pay to Bank Account', ImageStorage.file, () async {
-          //   print("==================== Pay to Bank Account Pressed");
+          //   _showNotImplemented('Pay to Bank Account');
           // }),
           // SizedBox(
           //   height: 3.h,
           // ),
-          _buildListTile('Buy with Bank Card', ImageStorage.list, () async {
+          _buildListTile('Buy with Credit Card', ImageStorage.list, () async {
             if (!await CredentialDataSourceImpl.isCredentialsExist(
                 PersistenceResources.bankCard)) {
               AppDialogImpl.showInfoDialog(
@@ -555,33 +566,20 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
-          // _buildListTile('Sell BIX Coins', ImageStorage.list, () async {
-          //     Route route = MaterialPageRoute(
-          //        builder: (_) => SellBixCoinScreen(
-          //     balance: _walletDetail[0].isEmpty?0:double.tryParse(_walletDetail[0].toString())??0,),
-          //            );
-          //    Navigator.push(context, route);
+          // _buildListTile('Request Return', ImageStorage.file, () async {
+          //   _showNotImplemented('Request Return');
           // }),
           // SizedBox(
           //   height: 3.h,
           // ),
-          // _buildListTile('Request Refund', ImageStorage.file, () async {
-          //   Route route = MaterialPageRoute(
-          //        builder: (_) => RequestReturnScreen(
-          //     balance: _walletDetail[0].isEmpty?0:double.tryParse(_walletDetail[0].toString())??0,),
-          //            );
-          //    Navigator.push(context, route);
+          // _buildListTile('Process Return', ImageStorage.list, () async {
+          //   _showNotImplemented('Process Return');
           // }),
           // SizedBox(
           //   height: 3.h,
           // ),
-          // _buildListTile('Process Refund / Void', ImageStorage.list, () async {
-          //   //
-          //   Route route = MaterialPageRoute(
-          //        builder: (_) => ProcessReturnRequestScreen(
-          //     balance: _walletDetail[0].isEmpty?0:double.tryParse(_walletDetail[0].toString())??0,),
-          //            );
-          //    Navigator.push(context, route);
+          // _buildListTile('Cash-out BIX Points', ImageStorage.file, () async {
+          //   _showNotImplemented('Cash-out BIX Points');
           // }),
           // SizedBox(
           //   height: 3.h,
@@ -643,25 +641,19 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
-          // _buildListTile('Daily Card Report', ImageStorage.list, () async {
-          //   print("==================== Daily Card Report Pressed");
+          // _buildListTile('Request Return', ImageStorage.list, () async {
+          //   _showNotImplemented('Request Return');
           // }),
           // SizedBox(
           //   height: 3.h,
           // ),
-          // _buildListTile('Monthly Card Report', ImageStorage.file, () async {
-          //   print("==================== Monthly Card Report Pressed");
+          // _buildListTile('Process Return', ImageStorage.file, () async {
+          //   _showNotImplemented('Process Return');
           // }),
           // SizedBox(
           //   height: 3.h,
           // ),
-          // _buildListTile('Request Refund', ImageStorage.list, () async {
-          //   print("==================== Request Refund Pressed");
-          // }),
-          // SizedBox(
-          //   height: 3.h,
-          // ),
-          _buildListTile('Register Bank Card', ImageStorage.file, () async {
+          _buildListTile('Register Credit Card', ImageStorage.file, () async {
             if (await CredentialDataSourceImpl.isCredentialsExist(
                 PersistenceResources.bankCard)) {
               String? data = await CredentialDataSourceImpl.readFromFile(
@@ -682,7 +674,7 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
-          _buildListTile('Delete Bank Card', ImageStorage.list, () async {
+          _buildListTile('Delete Credit Card', ImageStorage.list, () async {
             //=================================================================================
             if (await CredentialDataSourceImpl.isCredentialsExist(
                 PersistenceResources.bankCard)) {
@@ -705,6 +697,18 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
+          // _buildListTile('Daily Report', ImageStorage.file, () async {
+          //   _showNotImplemented('Daily Report');
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          // _buildListTile('Monthly Report', ImageStorage.list, () async {
+          //   _showNotImplemented('Monthly Report');
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
           _buildListTile('List Transactions', ImageStorage.list, () async {
             setState(() {
               selectedItem = -1;
@@ -735,7 +739,7 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
-          _buildListTile('Make Payment', ImageStorage.list, () async {
+          _buildListTile('Make Payment (ACH)', ImageStorage.list, () async {
             if (!await CredentialDataSourceImpl.isCredentialsExist(
                 PersistenceResources.bankAccount)) {
               AppDialogImpl.showInfoDialog(
@@ -768,8 +772,26 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
-          // _buildListTile('Request Refund', ImageStorage.file, () async {
-          //   print("==================== Request Refund Pressed");
+          // _buildListTile('Pay with Debit Card', ImageStorage.file, () async {
+          //   _showNotImplemented('Pay with Debit Card');
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          // _buildListTile('Fetch Payment', ImageStorage.list, () async {
+          //   _showNotImplemented('Fetch Payment');
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          // _buildListTile('Request Return', ImageStorage.file, () async {
+          //   _showNotImplemented('Request Return');
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          // _buildListTile('Process Return', ImageStorage.list, () async {
+          //   _showNotImplemented('Process Return');
           // }),
           // SizedBox(
           //   height: 3.h,
@@ -817,6 +839,18 @@ class _WalletScreenState extends State<WalletScreen> {
           SizedBox(
             height: 3.h,
           ),
+          // _buildListTile('Register Debit Card', ImageStorage.list, () async {
+          //   _showNotImplemented('Register Debit Card');
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
+          // _buildListTile('Delete Debit Card', ImageStorage.file, () async {
+          //   _showNotImplemented('Delete Debit Card');
+          // }),
+          // SizedBox(
+          //   height: 3.h,
+          // ),
           _buildListTile('List Transactions', ImageStorage.list, () async {
             setState(() {
               selectedItem = -1;

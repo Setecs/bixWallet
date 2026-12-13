@@ -314,6 +314,7 @@ class _MakePaymentState extends State<MakePaymentScreen> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
           title: const Text('Error'),
           content: const Text('Insufficient balance !'),
           actions: <Widget>[
