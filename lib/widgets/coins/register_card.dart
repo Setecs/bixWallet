@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -59,6 +60,9 @@ class _RegisterCardState extends State<RegisterCardScreen> {
   String get _cardDetailFile => widget.isDebit
       ? PersistenceResources.debitCardDetail
       : PersistenceResources.bankCardDetail;
+  String get _cardDataFile => widget.isDebit
+      ? PersistenceResources.debitCardData
+      : PersistenceResources.creditCardData;
   String? userEmail;
 
   @override
@@ -167,10 +171,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
           maxLines: 1,
           controller: _cardNumberController,
           keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(16)
-          ],
+          inputFormatters: [LengthLimitingTextInputFormatter(19)],
           validator: (_) => Validators.emptyValidator(_!),
           readOnly: true,
           showCursor: true,
@@ -187,116 +188,33 @@ class _RegisterCardState extends State<RegisterCardScreen> {
           height: 5.h,
         ),
         Row(children: [
-          Text(
-            'Expiration:',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium!
-                .copyWith(fontWeight: FontWeight.bold),
-          ),
+          _smallField('MM', _mmController, 2, () {
+            setState(() {
+              var temp = showCustomKeyboardExpiryMonth;
+              _clearTheValues();
+              showCustomKeyboardExpiryMonth = !temp;
+            });
+          }),
           SizedBox(
             width: 15.w,
           ),
-          SizedBox(
-            width: 65.w,
-            child: AppTextField(
-              hint: 'MM',
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(2)
-              ],
-              readOnly: true,
-              showCursor: true,
-              onTap: () {
-                setState(() {
-                  var temp = showCustomKeyboardExpiryMonth;
-                  _clearTheValues();
-                  showCustomKeyboardExpiryMonth = !temp;
-                });
-              },
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              controller: _mmController,
-              keyboardType: TextInputType.number,
-              validator: (_) => Validators.emptyAmountValidator(_!),
-              textInputAction: TextInputAction.next,
-            ),
-          ),
+          _smallField('YY', _yyController, 2, () {
+            setState(() {
+              var temp = showCustomKeyboardExpiryYear;
+              _clearTheValues();
+              showCustomKeyboardExpiryYear = !temp;
+            });
+          }),
           SizedBox(
             width: 15.w,
           ),
-          SizedBox(
-            width: 65.w,
-            child: AppTextField(
-              hint: 'YY',
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(4)
-              ],
-              readOnly: true,
-              showCursor: true,
-              onTap: () {
-                setState(() {
-                  var temp = showCustomKeyboardExpiryYear;
-                  _clearTheValues();
-                  showCustomKeyboardExpiryYear = !temp;
-                });
-              },
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              controller: _yyController,
-              keyboardType: TextInputType.number,
-              validator: (_) => Validators.emptyAmountValidator(_!),
-              textInputAction: TextInputAction.next,
-            ),
-          ),
-          SizedBox(
-            width: 15.w,
-          )
-        ]),
-        SizedBox(
-          height: 5.h,
-        ),
-        Row(children: [
-          Text(
-            'CVV Code:',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium!
-                .copyWith(fontWeight: FontWeight.bold),
-          ),
-          SizedBox(
-            width: 15.w,
-          ),
-          SizedBox(
-            width: 65.w,
-            child: AppTextField(
-              hint: 'CVV',
-              readOnly: true,
-              showCursor: true,
-              onTap: () {
-                setState(() {
-                  var temp = showCustomKeyboardCVV;
-                  _clearTheValues();
-                  showCustomKeyboardCVV = !temp;
-                });
-              },
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(3)
-              ],
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              controller: _cvvController,
-              keyboardType: TextInputType.number,
-              validator: (_) => Validators.emptyAmountValidator(_!),
-              textInputAction: TextInputAction.next,
-            ),
-          )
+          _smallField('CVV', _cvvController, 3, () {
+            setState(() {
+              var temp = showCustomKeyboardCVV;
+              _clearTheValues();
+              showCustomKeyboardCVV = !temp;
+            });
+          }),
         ]),
         SizedBox(
           height: 5.h,
@@ -327,6 +245,40 @@ class _RegisterCardState extends State<RegisterCardScreen> {
         _addActions(),
       ]),
     );
+  }
+
+  Widget _smallField(String hint, TextEditingController controller,
+      int maxLength, GestureTapCallback onTap) {
+    return SizedBox(
+      width: 90.w,
+      child: AppTextField(
+        hint: hint,
+        readOnly: true,
+        showCursor: true,
+        onTap: onTap,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(maxLength)
+        ],
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        controller: controller,
+        keyboardType: TextInputType.number,
+        validator: (_) => Validators.emptyAmountValidator(_!),
+        textInputAction: TextInputAction.next,
+      ),
+    );
+  }
+
+  String _digits(String text) => text.replaceAll(RegExp(r'\D'), '');
+
+  String _groupCardNumber(String digits) {
+    final StringBuffer grouped = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      if (i > 0 && i % 4 == 0) grouped.write(' ');
+      grouped.write(digits[i]);
+    }
+    return grouped.toString();
   }
 
   _addActions() {
@@ -398,7 +350,8 @@ class _RegisterCardState extends State<RegisterCardScreen> {
     setState(() {
       if (fill(_cardOwnerController, card.owner)) filled.add('Card Owner');
       if (fill(_companyController, card.company)) filled.add('Company');
-      if (fill(_cardNumberController, card.cardNumber)) filled.add('Card Number');
+      if (fill(_cardNumberController,
+          card.cardNumber == null ? null : _groupCardNumber(card.cardNumber!))) filled.add('Card Number');
       final bool month = fill(_mmController, card.expiryMonth);
       final bool year = fill(_yyController, card.expiryYear);
       if (month || year) filled.add('Expiration');
@@ -450,7 +403,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
       'cardOwner': _cardOwnerController.text,
       'company':
           (_companyController.text.isEmpty) ? '-' : _companyController.text,
-      'cardNumber': _cardNumberController.text,
+      'cardNumber': _digits(_cardNumberController.text),
       'cardCVV': _cvvController.text,
       'expirationMonth': _mmController.text,
       'expirationYear': '20${_yyController.text}',
@@ -567,9 +520,21 @@ AppDialogImpl.showFailureDialog(
           AppLogger.logMessage(
               "*****************************************************");
           AppLogger.logMessage(secureCard);
-          CredentialDataSourceImpl.writeToFile(_cardFile, data['data'][0]);
-          CredentialDataSourceImpl.writeToFile(
+          await CredentialDataSourceImpl.writeToFile(_cardFile, data['data'][0]);
+          await CredentialDataSourceImpl.writeToFile(
               _cardDetailFile, data['data'][1]);
+          await CredentialDataSourceImpl.writeToFile(
+              _cardDataFile,
+              jsonEncode({
+                'cardFriendlyName': _cardNameController.text.trim(),
+                'cardOwner': _cardOwnerController.text.trim(),
+                'company': _companyController.text.trim(),
+                'cardNumber': _digits(_cardNumberController.text),
+                'expirationMonth': _mmController.text,
+                'expirationYear': '20${_yyController.text}',
+                'cardCVV': _cvvController.text,
+                'cardType': widget.isDebit ? 'Debit' : 'Credit',
+              }));
           AppDialogImpl.showSuccessDialog(
             context,
             () {
@@ -650,13 +615,22 @@ AppDialogImpl.showFailureDialog(
                       //       '${_tipAmountController.text}$value';
                       // } else
                       if (showCustomKeyboardCardNumber) {
-                        if (_cardNumberController.text.length <= 15) {
-                          _cardNumberController.text =
-                              '${_cardNumberController.text}$value';
+                        String digits = _digits(_cardNumberController.text);
+                        if (digits.length < 16) {
+                          digits = '$digits$value';
+                          _cardNumberController.text = _groupCardNumber(digits);
+                        }
+                        if (digits.length == 16) {
+                          showCustomKeyboardCardNumber = false;
+                          showCustomKeyboardExpiryMonth = true;
                         }
                       } else if (showCustomKeyboardExpiryMonth) {
                         if (_mmController.text.length <= 1) {
                           _mmController.text = '${_mmController.text}$value';
+                        }
+                        if (_mmController.text.length == 2) {
+                          showCustomKeyboardExpiryMonth = false;
+                          showCustomKeyboardExpiryYear = true;
                         }
                       } else if (showCustomKeyboardExpiryYear) {
                         if (_yyController.text.length <= 1) {
@@ -694,10 +668,11 @@ AppDialogImpl.showFailureDialog(
                       //   }
                       // }
                       if (showCustomKeyboardCardNumber) {
-                        if (_cardNumberController.text.isNotEmpty) {
-                          _cardNumberController.text =
-                              _cardNumberController.text.substring(
-                                  0, _cardNumberController.text.length - 1);
+                        final String digits =
+                            _digits(_cardNumberController.text);
+                        if (digits.isNotEmpty) {
+                          _cardNumberController.text = _groupCardNumber(
+                              digits.substring(0, digits.length - 1));
                         }
                       }
                       // if (showCustomKeyboardCardNumber) {

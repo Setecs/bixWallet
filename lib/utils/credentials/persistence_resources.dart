@@ -19,6 +19,8 @@ class PersistenceResources {
   static String bankAccountDetail = "bankaccountDetail.file";
   static String debitCard = "debitcard.file";
   static String debitCardDetail = "debitcardDetail.file";
+  static String creditCardData = "creditCardData.credit";
+  static String debitCardData = "debitCardData.debit";
 }
 
 //=================================================================

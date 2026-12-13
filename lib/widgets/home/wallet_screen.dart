@@ -48,6 +48,22 @@ class _WalletScreenState extends State<WalletScreen> {
   void initState() {
     super.initState();
     _getWalletDetails();
+    _loadCardState();
+  }
+
+  bool _creditRegistered = false;
+  bool _debitRegistered = false;
+
+  Future<void> _loadCardState() async {
+    final bool credit = await CredentialDataSourceImpl.isCredentialsExist(
+        PersistenceResources.creditCardData);
+    final bool debit = await CredentialDataSourceImpl.isCredentialsExist(
+        PersistenceResources.debitCardData);
+    if (!mounted) return;
+    setState(() {
+      _creditRegistered = credit;
+      _debitRegistered = debit;
+    });
   }
 
   _getWalletDetails() async {
@@ -664,50 +680,54 @@ class _WalletScreenState extends State<WalletScreen> {
           // SizedBox(
           //   height: 3.h,
           // ),
-          _buildListTile('Register Credit Card', ImageStorage.file, () async {
-            if (await CredentialDataSourceImpl.isCredentialsExist(
-                PersistenceResources.bankCard)) {
-              String? data = await CredentialDataSourceImpl.readFromFile(
-                  PersistenceResources.bankCardDetail);
-              AppDialogImpl.showInfoDialogBankCard(context, () {
-                Navigator.pop(context);
-              },
-                  message1: 'Card already registered !',
-                  message2: 'Delete it before registration. ',
-                  data: data);
-              return;
-            }
-            Route route = MaterialPageRoute(
-              builder: (_) => const RegisterCardScreen(),
-            );
-            Navigator.push(context, route);
-          }),
-          SizedBox(
-            height: 3.h,
-          ),
-          _buildListTile('Delete Credit Card', ImageStorage.list, () async {
-            //=================================================================================
-            if (await CredentialDataSourceImpl.isCredentialsExist(
-                PersistenceResources.bankCard)) {
-              String? data = await CredentialDataSourceImpl.readFromFile(
-                  PersistenceResources.bankCardDetail);
-              _deleteBCDialog(context, data);
-              return;
-            } else {
-              AppDialogImpl.showInfoDialog(
-                context,
-                () {
+          if (!_creditRegistered) ...[
+            _buildListTile('Register Credit Card', ImageStorage.file, () async {
+              if (await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.bankCard)) {
+                String? data = await CredentialDataSourceImpl.readFromFile(
+                    PersistenceResources.bankCardDetail);
+                AppDialogImpl.showInfoDialogBankCard(context, () {
                   Navigator.pop(context);
                 },
-                message1: 'The Card is not registered !',
-                message2: 'It can not be deleted.',
+                    message1: 'Card already registered !',
+                    message2: 'Delete it before registration. ',
+                    data: data);
+                return;
+              }
+              Route route = MaterialPageRoute(
+                builder: (_) => const RegisterCardScreen(),
               );
-            }
-            //=================================================================================
-          }),
-          SizedBox(
-            height: 3.h,
-          ),
+              Navigator.push(context, route).then((_) => _loadCardState());
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
+          if (_creditRegistered) ...[
+            _buildListTile('Delete Credit Card', ImageStorage.list, () async {
+              //=================================================================================
+              if (await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.bankCard)) {
+                String? data = await CredentialDataSourceImpl.readFromFile(
+                    PersistenceResources.bankCardDetail);
+                _deleteCardDialog(context, data, isDebit: false);
+                return;
+              } else {
+                AppDialogImpl.showInfoDialog(
+                  context,
+                  () {
+                    Navigator.pop(context);
+                  },
+                  message1: 'The Card is not registered !',
+                  message2: 'It can not be deleted.',
+                );
+              }
+              //=================================================================================
+            }),
+            SizedBox(
+              height: 3.h,
+            ),
+          ],
           _buildListTile('Daily Report', ImageStorage.file, () async {
             _showNotImplemented('Daily Report');
           }),
@@ -863,7 +883,7 @@ class _WalletScreenState extends State<WalletScreen> {
               height: 3.h,
             ),
           ],
-          if (_rtpOn) ...[
+          if (_rtpOn && !_debitRegistered) ...[
             _buildListTile('Register Debit Card', ImageStorage.list, () async {
               if (await CredentialDataSourceImpl.isCredentialsExist(
                   PersistenceResources.debitCard)) {
@@ -880,15 +900,29 @@ class _WalletScreenState extends State<WalletScreen> {
               Route route = MaterialPageRoute(
                 builder: (_) => const RegisterCardScreen(isDebit: true),
               );
-              Navigator.push(context, route);
+              Navigator.push(context, route).then((_) => _loadCardState());
             }),
             SizedBox(
               height: 3.h,
             ),
           ],
-          if (_rtpOn) ...[
+          if (_rtpOn && _debitRegistered) ...[
             _buildListTile('Delete Debit Card', ImageStorage.file, () async {
-              _showNotImplemented('Delete Debit Card');
+              if (await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.debitCard)) {
+                String? data = await CredentialDataSourceImpl.readFromFile(
+                    PersistenceResources.debitCardDetail);
+                _deleteCardDialog(context, data, isDebit: true);
+              } else {
+                AppDialogImpl.showInfoDialog(
+                  context,
+                  () {
+                    Navigator.pop(context);
+                  },
+                  message1: 'The Debit Card is not registered !',
+                  message2: 'It can not be deleted.',
+                );
+              }
             }),
             SizedBox(
               height: 3.h,
@@ -926,23 +960,91 @@ class _WalletScreenState extends State<WalletScreen> {
         data: data);
   }
 
-  _deleteBCDialog(BuildContext context, data) {
-    AppDialogImpl.showOptionDialogBankCard(context, () {
-      CredentialDataSourceImpl.deleteFile(PersistenceResources.bankCard);
-      Navigator.of(context).pop(); // Close the current dialog
-      AppDialogImpl.showInfoDialog(
-        context,
-        () {
-          Navigator.of(context).pop(); //
+  Future<String> _storedCardFriendlyName(bool isDebit) async {
+    try {
+      final String? plain = await CredentialDataSourceImpl.readFromFile(
+          isDebit
+              ? PersistenceResources.debitCardData
+              : PersistenceResources.creditCardData);
+      final String name =
+          (jsonDecode(plain ?? '{}')['cardFriendlyName'] ?? '').toString();
+      if (name.isNotEmpty) return name;
+    } catch (_) {}
+    final String? stored = await CredentialDataSourceImpl.readFromFile(
+        isDebit ? PersistenceResources.debitCard : PersistenceResources.bankCard);
+    return (stored ?? '').split(';')[0].replaceAll('_', ' ');
+  }
+
+  _deleteCardDialog(BuildContext context, String? data,
+      {required bool isDebit}) {
+    final String cardName = isDebit ? 'Debit Card' : 'Credit Card';
+    AppDialogImpl.showOptionDialogBankCard(context, () async {
+      Navigator.of(context).pop();
+      AppDialogImpl.showLoadingDialog(context);
+      try {
+        final String senderEmail =
+            (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+        final String friendlyName = await _storedCardFriendlyName(isDebit);
+        final Map<String, String> body = isDebit
+            ? {
+                'senderEmail': senderEmail,
+                'debitCardFriendlyName': friendlyName,
+                'sender': 'mobile',
+              }
+            : {
+                'senderEmail': senderEmail,
+                'bankCardCardFriendlyName': friendlyName,
+                'sender': 'mobile',
+              };
+        Map<String, dynamic>? reply = await HttpClientImpl.handleRequest(
+            apiEndpoint: isDebit
+                ? ApiEndpointProvider().wallet.bankAccountsDeleteDebitCard
+                : ApiEndpointProvider().wallet.bankCardsDeleteCreditCard,
+            body: body,
+            responseConverter: (_) => _);
+        Navigator.of(context).pop();
+        if (reply == null ||
+            reply['status'] == 'Info' ||
+            reply['status'] == 'Error') {
+          AppDialogImpl.showFailureDialog(context, () {
+            Navigator.of(context).pop();
+          },
+              message1: reply?['messageLine1'] ?? 'Error',
+              message2: reply?['messageLine2'] ?? '$cardName not deleted.');
+          return;
+        }
+        for (final String file in isDebit
+            ? [
+                PersistenceResources.debitCard,
+                PersistenceResources.debitCardDetail,
+                PersistenceResources.debitCardData
+              ]
+            : [
+                PersistenceResources.bankCard,
+                PersistenceResources.bankCardDetail,
+                PersistenceResources.creditCardData
+              ]) {
+          try {
+            await CredentialDataSourceImpl.deleteFile(file);
+          } catch (_) {}
+        }
+        await _loadCardState();
+        AppDialogImpl.showSuccessDialog(context, () {
+          Navigator.of(context).pop();
         },
-        message1: 'Bank Card deleted !',
-        message2: 'Bank Card successfully deleted.',
-      );
+            message1: reply['messageLine1'] ?? '$cardName deleted !',
+            message2: reply['messageLine2'] ?? '');
+      } on AppError catch (e) {
+        Navigator.of(context).pop();
+        AppDialogImpl.showFailureDialog(context, () {
+          Navigator.of(context).pop();
+        }, message1: e.message1, message2: e.message2);
+      }
     }, () {
       Navigator.pop(context);
     },
-        message1: 'Delete Bank Card !',
-        message2: 'Do you want to Delete Bank Card ? ',
+        message1: 'Delete $cardName !',
+        message2: 'Do you want to Delete $cardName ? ',
         data: data);
   }
 
