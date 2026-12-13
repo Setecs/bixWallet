@@ -36,10 +36,6 @@ class CardTextParser {
     'AGENCY', 'MEDIA', 'LABS', 'CLINIC', 'FARMS', 'FARM', '&',
   ];
 
-  static const List<String> _businessCardMarkers = [
-    'BUSINESS', 'CORPORATE', 'COMMERCIAL', 'PURCHASING',
-  ];
-
   /// [lines]: recognized text lines in reading order.
   /// [userName]: logged-in user's name ("First Last"), used to find the owner line.
   static ScannedCard parse(List<String> lines, {String? userName}) {
@@ -78,8 +74,8 @@ class CardTextParser {
   static List<String> _numberCandidates(String digits) {
     final List<String> found = [];
     for (int len = 16; len >= 13; len--) {
-      for (int start = 0; start + len <= digits.length; start++) {
-        final String s = digits.substring(start, start + len);
+      if (len <= digits.length) {
+        final String s = digits.substring(0, len);
         if (_luhn(s) && _knownPrefix(s)) found.add(s);
       }
       if (found.isNotEmpty) return found;
@@ -88,7 +84,18 @@ class CardTextParser {
   }
 
   static bool _knownPrefix(String s) {
-    return RegExp(r'^(4|5[1-5]|2[2-7]|3[47]|3[0689]|6)').hasMatch(s);
+    switch (s.length) {
+      case 16:
+        return RegExp(r'^(4|5[1-5]|2[2-7]|6|3[5])').hasMatch(s);
+      case 15:
+        return RegExp(r'^3[47]').hasMatch(s);
+      case 14:
+        return RegExp(r'^3[0689]').hasMatch(s);
+      case 13:
+        return RegExp(r'^4').hasMatch(s);
+      default:
+        return false;
+    }
   }
 
   static String _toDigits(String raw) {
@@ -160,7 +167,15 @@ class CardTextParser {
     for (final String line in lines) {
       if (alone.hasMatch(line)) return line;
     }
-    return null;
+    final RegExp token = RegExp(r'(?<![\d/\-])\d{3}(?![\d/\-])');
+    String? last;
+    for (final String line in lines) {
+      if (line.replaceAll(RegExp(r'\D'), '').length >= 7) continue;
+      for (final Match m in token.allMatches(line)) {
+        last = m.group(0);
+      }
+    }
+    return last;
   }
 
   // --- Owner and Company ---
@@ -192,7 +207,7 @@ class CardTextParser {
     ownerIndex ??= nameLines.firstWhere((i) => i > numberLine && personLike(i),
         orElse: () => nameLines.firstWhere(personLike, orElse: () => -1));
     if (ownerIndex == -1) ownerIndex = null;
-    if (ownerIndex != null) card.owner = lines[ownerIndex];
+    if (ownerIndex != null) card.owner = _titleCase(lines[ownerIndex]);
 
     for (final int i in nameLines) {
       if (i != ownerIndex && _hasBusinessWord(lines[i])) {
@@ -200,13 +215,19 @@ class CardTextParser {
         return;
       }
     }
-    final bool businessCard = lines.any((l) {
-      final List<String> words = l.toUpperCase().split(RegExp(r'\s+'));
-      return _businessCardMarkers.any(words.contains);
-    });
-    if (businessCard && ownerIndex != null && nameLines.contains(ownerIndex + 1)) {
+    if (ownerIndex != null && nameLines.contains(ownerIndex + 1)) {
       card.company = lines[ownerIndex + 1];
     }
+  }
+
+  static String _titleCase(String text) {
+    String word(String w) =>
+        w.isEmpty ? w : w[0].toUpperCase() + w.substring(1).toLowerCase();
+    return text
+        .trim()
+        .split(RegExp(r'\s+'))
+        .map((w) => w.split('-').map(word).join('-'))
+        .join(' ');
   }
 
   static int _wordCount(String line) =>

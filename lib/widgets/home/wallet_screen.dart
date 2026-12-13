@@ -707,9 +707,8 @@ class _WalletScreenState extends State<WalletScreen> {
             _buildListTile('Delete Credit Card', ImageStorage.list, () async {
               //=================================================================================
               if (await CredentialDataSourceImpl.isCredentialsExist(
-                  PersistenceResources.bankCard)) {
-                String? data = await CredentialDataSourceImpl.readFromFile(
-                    PersistenceResources.bankCardDetail);
+                  PersistenceResources.creditCardData)) {
+                String data = await _cardDisplayData(false);
                 _deleteCardDialog(context, data, isDebit: false);
                 return;
               } else {
@@ -909,9 +908,8 @@ class _WalletScreenState extends State<WalletScreen> {
           if (_rtpOn && _debitRegistered) ...[
             _buildListTile('Delete Debit Card', ImageStorage.file, () async {
               if (await CredentialDataSourceImpl.isCredentialsExist(
-                  PersistenceResources.debitCard)) {
-                String? data = await CredentialDataSourceImpl.readFromFile(
-                    PersistenceResources.debitCardDetail);
+                  PersistenceResources.debitCardData)) {
+                String data = await _cardDisplayData(true);
                 _deleteCardDialog(context, data, isDebit: true);
               } else {
                 AppDialogImpl.showInfoDialog(
@@ -958,6 +956,27 @@ class _WalletScreenState extends State<WalletScreen> {
         message1: 'Delete Bank Account !',
         message2: 'Do you want to delete Bank Account ? ',
         data: data);
+  }
+
+  Future<String> _cardDisplayData(bool isDebit) async {
+    final String detail = await CredentialDataSourceImpl.readFromFile(isDebit
+        ? PersistenceResources.debitCardDetail
+        : PersistenceResources.bankCardDetail);
+    if (detail.split(';').length >= 5) return detail;
+    try {
+      final Map<String, dynamic> card = jsonDecode(
+          await CredentialDataSourceImpl.readFromFile(isDebit
+              ? PersistenceResources.debitCardData
+              : PersistenceResources.creditCardData));
+      final String number = (card['cardNumber'] ?? '').toString();
+      final String masked = number.length > 8
+          ? '${number.substring(0, 4)}${'*' * (number.length - 8)}${number.substring(number.length - 4)}'
+          : number;
+      return '${card['cardOwner'] ?? ''};$masked;${card['expirationMonth'] ?? ''};'
+          '${card['expirationYear'] ?? ''};***';
+    } catch (_) {
+      return detail;
+    }
   }
 
   Future<String> _storedCardFriendlyName(bool isDebit) async {

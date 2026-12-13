@@ -288,6 +288,12 @@ class AppDialogImpl {
             ));
   }
 
+  static List<String> cardDetailParts(String? data) {
+    final List<String> parts = (data ?? '').split(';');
+    return List<String>.generate(
+        5, (i) => i < parts.length ? parts[i].trim() : '');
+  }
+
   static showInfoDialogBankCard(
     BuildContext context,
     GestureTapCallback onTap, {
@@ -295,10 +301,11 @@ class AppDialogImpl {
     String? message2,
     String? data,
   }) {
-    String? cardNumber = data?.split(';')[1];
+    final List<String> card = cardDetailParts(data);
+    String? cardNumber = card[1];
     String? expDate =
-        '${data?.split(';')[2]}/${data?.split(';')[3].substring(2, 4)}';
-    String? cvv = data?.split(';')[4];
+        '${card[2]}/${card[3].length >= 4 ? card[3].substring(2, 4) : card[3]}';
+    String? cvv = card[4];
     showDialog(
         context: context,
         builder: (_) => Dialog(
@@ -541,10 +548,11 @@ class AppDialogImpl {
   static showOptionDialogBankCard(BuildContext context,
       GestureTapCallback onTapOK, GestureTapCallback onTapCancel,
       {String? message1, String? message2, String? data}) {
-    String? cardNumber = data?.split(';')[1];
+    final List<String> card = cardDetailParts(data);
+    String? cardNumber = card[1];
     String? expDate =
-        '${data?.split(';')[2]}/${data?.split(';')[3].substring(2, 4)}';
-    String? cvv = data?.split(';')[4];
+        '${card[2]}/${card[3].length >= 4 ? card[3].substring(2, 4) : card[3]}';
+    String? cvv = card[4];
     showDialog(
         context: context,
         builder: (_) => Dialog(

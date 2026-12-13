@@ -52,6 +52,20 @@ class _RegisterCardState extends State<RegisterCardScreen> {
   final TextEditingController _cvvController = TextEditingController();
   final TextEditingController _passWordController = TextEditingController();
 
+  final FocusNode _cardNumberFocus = FocusNode();
+  final FocusNode _mmFocus = FocusNode();
+  final FocusNode _yyFocus = FocusNode();
+  final FocusNode _cvvFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _cardNumberFocus.dispose();
+    _mmFocus.dispose();
+    _yyFocus.dispose();
+    _cvvFocus.dispose();
+    super.dispose();
+  }
+
   final _formKey = GlobalKey<FormState>();
 
   String get _cardFile => widget.isDebit
@@ -170,6 +184,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
           hint: 'Card Number',
           maxLines: 1,
           controller: _cardNumberController,
+          focusNode: _cardNumberFocus,
           keyboardType: TextInputType.number,
           inputFormatters: [LengthLimitingTextInputFormatter(19)],
           validator: (_) => Validators.emptyValidator(_!),
@@ -188,7 +203,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
           height: 5.h,
         ),
         Row(children: [
-          _smallField('MM', _mmController, 2, () {
+          _smallField('MM', _mmController, _mmFocus, 2, () {
             setState(() {
               var temp = showCustomKeyboardExpiryMonth;
               _clearTheValues();
@@ -198,7 +213,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
           SizedBox(
             width: 15.w,
           ),
-          _smallField('YY', _yyController, 2, () {
+          _smallField('YY', _yyController, _yyFocus, 2, () {
             setState(() {
               var temp = showCustomKeyboardExpiryYear;
               _clearTheValues();
@@ -208,7 +223,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
           SizedBox(
             width: 15.w,
           ),
-          _smallField('CVV', _cvvController, 3, () {
+          _smallField('CVV', _cvvController, _cvvFocus, 3, () {
             setState(() {
               var temp = showCustomKeyboardCVV;
               _clearTheValues();
@@ -248,7 +263,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
   }
 
   Widget _smallField(String hint, TextEditingController controller,
-      int maxLength, GestureTapCallback onTap) {
+      FocusNode focusNode, int maxLength, GestureTapCallback onTap) {
     return SizedBox(
       width: 90.w,
       child: AppTextField(
@@ -263,6 +278,7 @@ class _RegisterCardState extends State<RegisterCardScreen> {
         maxLines: 1,
         textAlign: TextAlign.center,
         controller: controller,
+        focusNode: focusNode,
         keyboardType: TextInputType.number,
         validator: (_) => Validators.emptyAmountValidator(_!),
         textInputAction: TextInputAction.next,
@@ -623,6 +639,7 @@ AppDialogImpl.showFailureDialog(
                         if (digits.length == 16) {
                           showCustomKeyboardCardNumber = false;
                           showCustomKeyboardExpiryMonth = true;
+                          _mmFocus.requestFocus();
                         }
                       } else if (showCustomKeyboardExpiryMonth) {
                         if (_mmController.text.length <= 1) {
@@ -631,10 +648,16 @@ AppDialogImpl.showFailureDialog(
                         if (_mmController.text.length == 2) {
                           showCustomKeyboardExpiryMonth = false;
                           showCustomKeyboardExpiryYear = true;
+                          _yyFocus.requestFocus();
                         }
                       } else if (showCustomKeyboardExpiryYear) {
                         if (_yyController.text.length <= 1) {
                           _yyController.text = '${_yyController.text}$value';
+                        }
+                        if (_yyController.text.length == 2) {
+                          showCustomKeyboardExpiryYear = false;
+                          showCustomKeyboardCVV = true;
+                          _cvvFocus.requestFocus();
                         }
                       } else if (showCustomKeyboardCVV) {
                         if (_cvvController.text.length <= 2) {
