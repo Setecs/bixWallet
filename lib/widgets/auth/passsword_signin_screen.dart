@@ -218,6 +218,7 @@ class _PasswordSignInScreenState extends State<PasswordSignInScreen> {
                         }
                         setState(() {});
                       },
+                      closeLabel: 'Exit',
                       onClosePress: () {
                         exit(0);
                       },
@@ -557,10 +558,12 @@ class NumericKeypad extends StatefulWidget {
   final Function onClosePress;
   final bool isSmall;
   final bool isDecimal;
+  final String? closeLabel;
   const NumericKeypad(
       {super.key,
       this.isSmall = false,
       this.isDecimal = false,
+      this.closeLabel,
       required this.onNumberpress,
       required this.onBackPress,
       required this.onClosePress});
@@ -645,6 +648,15 @@ class _NumericKeypadState extends State<NumericKeypad> {
                   ? Center(
                       child: Text(
                         '.',
+                        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                            fontSize: isSmall ? 16.sp : 18.sp,
+                            color: Colors.white),
+                      ),
+                    )
+                  : widget.closeLabel != null
+                  ? Center(
+                      child: Text(
+                        widget.closeLabel!,
                         style: Theme.of(context).textTheme.bodyMedium!.copyWith(
                             fontSize: isSmall ? 16.sp : 18.sp,
                             color: Colors.white),

@@ -358,8 +358,8 @@ class _ApiWalletEndpoints {
       method: RequestType.Get,
       needsAuthorization: true);
 
-  final ApiEndpoint bixCoinsBuyUsingBankCard = ApiEndpoint(
-      path: 'bixCoinsBuyUsingBankCard',
+  final ApiEndpoint bixCoinsBuyUsingCreditCard = ApiEndpoint(
+      path: 'bixCoinsBuyUsingCreditCard',
       method: RequestType.Get,
       needsAuthorization: true);
 

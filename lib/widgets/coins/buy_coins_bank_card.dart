@@ -31,7 +31,8 @@ class BuyCoinsWithBankCardScreen extends StatefulWidget {
 }
 
 class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
-  bool showCustomKeyboardMobile = false, showCustomKeyboardConfirmPin = false;
+  bool showCustomKeyboardMobile = true, showCustomKeyboardConfirmPin = false;
+  final FocusNode _amountFocus = FocusNode();
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _passWordController = TextEditingController();
   //final List<String> _values = ['setecs', 'bixfin', 'nordea'];
@@ -44,6 +45,15 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
     super.initState();
 
     _getEmail();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _amountFocus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _amountFocus.dispose();
+    super.dispose();
   }
 
   _getEmail() async {
@@ -217,6 +227,7 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
           hint: 'Amount to buy (BIX)',
           maxLines: 1,
           controller: _amountController,
+          focusNode: _amountFocus,
           readOnly: true,
           showCursor: showCustomKeyboardMobile,
           keyboardType: TextInputType.numberWithOptions(decimal: true),
@@ -362,25 +373,15 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
     } else {
       return {
         'senderEmail': sender,
-        'receiverEmail': sender,
-        // 'receiverEmail': 'sead.muftic@setecs.com',
+        'receiverEmail': 'sead.muftic@bixsystem.com',
         'invoiceRef': '-',
-        // 'sendAmount': _amountController.text,
+        'bankCardData': '-',
         'sendAmount': double.parse(_amountController.text).toStringAsFixed(2),
-        'txCost': '-',
-        'sAFee': '-',
-        'sOFee': '-',
-        'recAmount': '-',
+        'txCost': '0.00',
+        'sAFee': '0.00',
+        'sOFee': '0.00',
+        'recAmount': '0.00',
         'sender': 'mobile',
-        'cardProcessor': 'nuvei',
-        'address1': address!.address1, //'5801 Nicholson Ln',
-        'address2': address.address2,
-        'city': address.city,
-        'state': address.state,
-        'zipCode': address.zipCode,
-        'country': address.country,
-        'phone': mobileNumber == null ? "" : mobileNumber.toString(),
-        'bankCardData': cryptodata!,
       };
     }
   }
@@ -415,7 +416,7 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
         // Handling Address
         //===========================================================
         Address? address = await DataExtractor.extractAddress();
-        if (address == null) {
+        if (widget.isBank && address == null) {
           AppDialogImpl.showFailureDialog(
             context,
             () {
@@ -440,7 +441,7 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
         Map<String, dynamic> data = await HttpClientImpl.handleRequest(
             apiEndpoint: widget.isBank
                 ? ApiEndpointProvider().wallet.bixCoinsBuyUsingBankAccount
-                : ApiEndpointProvider().wallet.bixCoinsBuyUsingBankCard,
+                : ApiEndpointProvider().wallet.bixCoinsBuyUsingCreditCard,
             body: updatedBody,
             responseConverter: (_) => _);
         Navigator.pop(context);
