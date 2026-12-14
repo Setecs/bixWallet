@@ -380,6 +380,11 @@ class _ApiWalletEndpoints {
       path: 'bankCardsDeleteCreditCard',
       method: RequestType.Get,
       needsAuthorization: true);
+  final ApiEndpoint bankAccountsDeleteBankAccount = ApiEndpoint(
+      path: 'bankAccountsDeleteBankAccount',
+      method: RequestType.Get,
+      needsAuthorization: true);
+
   final ApiEndpoint bankAccountsDeleteDebitCard = ApiEndpoint(
       path: 'bankAccountsDeleteDebitCard',
       method: RequestType.Get,

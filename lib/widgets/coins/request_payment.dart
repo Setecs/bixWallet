@@ -35,12 +35,22 @@ class _RequestPaymentState extends State<RequestPaymentScreen> {
 
   final _formKey = GlobalKey<FormState>();
   String? userEmail;
+  final FocusNode _receiverFocus = FocusNode();
 
   @override
   void initState() {
     super.initState();
 
     _getEmail();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _receiverFocus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _receiverFocus.dispose();
+    super.dispose();
   }
 
   _getEmail() async {
@@ -141,6 +151,7 @@ class _RequestPaymentState extends State<RequestPaymentScreen> {
                   hint: 'Receiver’s E-mail',
                   maxLines: 1,
                   controller: _emailController,
+                  focusNode: _receiverFocus,
                   keyboardType: TextInputType.emailAddress,
                   validator: (_) => Validators.emailValidator(_!),
                   onTap: () => _clearTheVallues(),

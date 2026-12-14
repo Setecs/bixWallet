@@ -160,7 +160,7 @@ class _RegisterBankAccountState extends State<RegisterBankAccountScreen> {
           },
           controller: _routingNumberController,
           keyboardType: TextInputType.number,
-          validator: (_) => Validators.emptyValidator(_!),
+          validator: (_) => Validators.routinNumberValidator(_!),
         ),
         SizedBox(
           height: 5.h,

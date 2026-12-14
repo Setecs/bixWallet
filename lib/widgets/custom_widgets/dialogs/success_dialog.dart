@@ -206,8 +206,9 @@ class AppDialogImpl {
     String? message2,
     String? data,
   }) {
-    String? routingNumber = data?.split(';')[2];
-    String? bankAccount = data?.split(';')[3];
+    final List<String> account = cardDetailParts(data);
+    String? routingNumber = account[2];
+    String? bankAccount = account[3];
     showDialog(
         context: context,
         builder: (_) => Dialog(
@@ -459,8 +460,9 @@ class AppDialogImpl {
   static showOptionDialogBankAccount(BuildContext context,
       GestureTapCallback onTapOK, GestureTapCallback onTapCancel,
       {String? message1, String? message2, String? data}) {
-    String? routingNumber = data?.split(';')[2];
-    String? bankAccount = data?.split(';')[3];
+    final List<String> account = cardDetailParts(data);
+    String? routingNumber = account[2];
+    String? bankAccount = account[3];
     showDialog(
         context: context,
         builder: (_) => Dialog(

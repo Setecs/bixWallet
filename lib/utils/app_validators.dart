@@ -58,7 +58,7 @@ class Validators {
   static routinNumberValidator(String value) {
     if (value.isEmpty) {
       return "This field can't be empty";
-    } else if (value.length != 9) {
+    } else if (!RegExp(r'^\d{9}$').hasMatch(value.trim())) {
       return "Routing number must be nine digits!";
     }
   }

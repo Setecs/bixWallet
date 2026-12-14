@@ -944,20 +944,52 @@ class _WalletScreenState extends State<WalletScreen> {
 
   _deleteBADialog(BuildContext context, data) {
     AppDialogImpl.showOptionDialogBankAccount(context, () async {
+      Navigator.of(context).pop();
+      AppDialogImpl.showLoadingDialog(context);
       try {
-        await CredentialDataSourceImpl.deleteFile(
+        final String senderEmail =
+            (await AuthDataSourceImpl.readFromFile()).split(',')[0];
+        final String stored = await CredentialDataSourceImpl.readFromFile(
             PersistenceResources.bankAccount);
-      } catch (_) {}
-      await _loadCardState();
-      Navigator.of(context).pop(); // Close the current dialog
-      AppDialogImpl.showInfoDialog(
-        context,
-        () {
-          Navigator.of(context).pop(); //
+        Map<String, dynamic>? reply = await HttpClientImpl.handleRequest(
+            apiEndpoint: ApiEndpointProvider().wallet.bankAccountsDeleteBankAccount,
+            body: {
+              'senderEmail': senderEmail,
+              'bankAccountFriendlyName': stored.split(';')[0],
+              'sender': 'mobile',
+            },
+            responseConverter: (_) => _);
+        Navigator.of(context).pop();
+        if (reply == null ||
+            reply['status'] == 'Info' ||
+            reply['status'] == 'Error') {
+          AppDialogImpl.showFailureDialog(context, () {
+            Navigator.of(context).pop();
+          },
+              message1: reply?['messageLine1'] ?? 'Error',
+              message2: reply?['messageLine2'] ?? 'Bank Account not deleted.');
+          return;
+        }
+        for (final String file in [
+          PersistenceResources.bankAccount,
+          PersistenceResources.bankAccountDetail
+        ]) {
+          try {
+            await CredentialDataSourceImpl.deleteFile(file);
+          } catch (_) {}
+        }
+        await _loadCardState();
+        AppDialogImpl.showSuccessDialog(context, () {
+          Navigator.of(context).pop();
         },
-        message1: 'Bank Account deleted !',
-        message2: 'Bank Account successfully deleted.',
-      );
+            message1: reply['messageLine1'] ?? 'Bank Account deleted !',
+            message2: reply['messageLine2'] ?? '');
+      } on AppError catch (e) {
+        Navigator.of(context).pop();
+        AppDialogImpl.showFailureDialog(context, () {
+          Navigator.of(context).pop();
+        }, message1: e.message1, message2: e.message2);
+      }
     }, () {
       Navigator.pop(context);
     },
