@@ -307,6 +307,11 @@ class _ApiAuthEndpoints {
       method: RequestType.Get,
       needsAuthorization: false,
       baseUrl: url);
+  ApiEndpoint webLogin(String url) => ApiEndpoint(
+      path: '/login',
+      method: RequestType.Get,
+      needsAuthorization: false,
+      baseUrl: url);
   ApiEndpoint loginRequest(String url) => ApiEndpoint(
       path: '/loginRequest',
       method: RequestType.Get,

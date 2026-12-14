@@ -381,14 +381,121 @@ class _HomeWidgetState extends State<HomeWidget> {
     );
   }
 
+  String _leafCertificate(String chain) {
+    const String end = '-----END CERTIFICATE-----';
+    final int i = chain.indexOf(end);
+    return i < 0 ? chain : chain.substring(0, i + end.length);
+  }
+
+  Future<String?> _askWebLoginPassword() {
+    final TextEditingController controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Login to remote Web Server'),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Password'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
   _callWebLogin(String barcodeScanRes) async {
+    final String? password = await _askWebLoginPassword();
+    if (password == null || password.isEmpty) return;
+    AppDialogImpl.showLoadingDialog(context);
+    try {
+      String fileData = await AuthDataSourceImpl.readFromFile();
+      String storedEmail = fileData.split(',')[0];
+      String email = '';
+      try {
+        email = AppEncryter.decrypt(fileData.split(',')[1], password);
+      } catch (_) {}
+      if (email != storedEmail) {
+        Navigator.pop(context);
+        AppDialogImpl.showFailureDialog(context, () {
+          Navigator.pop(context);
+        }, message1: 'Password is not correct', message2: 'Please try again');
+        return;
+      }
+      String webUrl = barcodeScanRes.trim();
+      while (webUrl.endsWith('/')) {
+        webUrl = webUrl.substring(0, webUrl.length - 1);
+      }
+      Map<String, dynamic> data = await HttpClientImpl.handleRequest(
+          apiEndpoint: ApiEndpointProvider().auth.webLogin(webUrl),
+          body: {
+            "senderEmail": storedEmail,
+            "senderPIN": await AppEncryter.hash(password),
+            "sender": "mobile",
+            "firebase_token": (await FirebaseNotifications.getToken()) ?? "-"
+          },
+          responseConverter: (_) => _);
+      Navigator.pop(context);
+      if (data['status'] == "Info" ||
+          data['status'] == "Error" ||
+          data['status'] == 'Info-Local') {
+        AppDialogImpl.showInfoDialog(context, () {
+          Navigator.pop(context);
+        }, message1: data['messageLine1'], message2: data['messageLine2']);
+        return;
+      }
+      User user = UserStorage.getUser();
+      final dynamic d = data['data'];
+      user = user.copyWith(
+          webLogin: d is List && d.length > 1 ? d[1].toString() : null,
+          webLoginUrl: webUrl);
+      UserStorage.setUser(user);
+      AppDialogImpl.showSuccessDialog(
+        context,
+        () {
+          Navigator.pop(context);
+          _homeWidget = const DashBoardScreen();
+          _selecteBottomType = BottomType.dashboard;
+          setState(() {});
+        },
+        title: "OK",
+        message1: (data['messageLine1'] ?? '') == ''
+            ? "Logged in"
+            : data['messageLine1'],
+        message2: (data['messageLine2'] ?? '') == ''
+            ? "to remote Web Server"
+            : data['messageLine2'],
+      );
+    } on AppError catch (e) {
+      Navigator.pop(context);
+      AppDialogImpl.showFailureDialog(context, () {
+        Navigator.pop(context);
+      }, message1: e.message1, message2: e.message2);
+    } catch (e) {
+      Navigator.pop(context);
+      AppDialogImpl.showFailureDialog(context, () {
+        Navigator.pop(context);
+      });
+    }
+  }
+
+  // Challenge / Response Web Login, kept for the later protocol action
+  _callWebLoginChallenge(String barcodeScanRes) async {
     AppDialogImpl.showLoadingDialog(context);
 
     try {
       String fileData = await AuthDataSourceImpl.readFromFile();
       String storedEmail = fileData.split(',')[0];
-      String publicKey = (await CredentialDataSourceImpl.readFromFile(
-          PersistenceResources.certificatePem));
+      String publicKey = _leafCertificate(
+          await CredentialDataSourceImpl.readFromFile(
+              PersistenceResources.certificatePem));
       Map<String, dynamic> data = await HttpClientImpl.handleRequest(
           apiEndpoint: ApiEndpointProvider().auth.authRequest(barcodeScanRes),
           body: {"senderEmail": storedEmail, "publicKey": publicKey},
