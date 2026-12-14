@@ -54,13 +54,13 @@ class TransactionCard extends StatelessWidget {
           Map<String, String> body_ = {
             'email': transaction['txPartyEmail'].toString(),
             'txID': transaction['txID'].toString(),
-            'amount': transaction['txAmount'].toString().substring(4)
+            'amount': _number(transaction['txAmount'])
           };
           Route route = MaterialPageRoute(
               builder: (_) => QRMakePaymentScreen(
                     body_: body_,
                     sourceTxID: body_['txID'] ?? '-',
-                    balance: balance.isEmpty ? 0.0 : double.parse(balance),
+                    balance: double.tryParse(_number(balance)) ?? 0.0,
                     readOnly: true,
                   ));
           Navigator.push(context, route);
@@ -208,12 +208,18 @@ class TransactionCard extends StatelessWidget {
     );
   }
 
+  String _number(dynamic value) {
+    final Match? m =
+        RegExp(r'-?\d[\d,]*(\.\d+)?').firstMatch(value?.toString() ?? '');
+    return m == null ? '' : m.group(0)!.replaceAll(',', '');
+  }
+
   _getPrefix() {
     if (transaction['txColor'] == 'black') {
-      return '(Wait for Payment)';
+      return ' (Wait for Payment)';
     }
     if (transaction['txColor'] == 'blue') {
-      return '(Click to Pay)';
+      return ' (Click to Pay)';
     }
     return '';
   }

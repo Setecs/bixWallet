@@ -53,16 +53,20 @@ class _WalletScreenState extends State<WalletScreen> {
 
   bool _creditRegistered = false;
   bool _debitRegistered = false;
+  bool _accountRegistered = false;
 
   Future<void> _loadCardState() async {
     final bool credit = await CredentialDataSourceImpl.isCredentialsExist(
         PersistenceResources.creditCardData);
     final bool debit = await CredentialDataSourceImpl.isCredentialsExist(
         PersistenceResources.debitCardData);
+    final bool account = await CredentialDataSourceImpl.isCredentialsExist(
+        PersistenceResources.bankAccount);
     if (!mounted) return;
     setState(() {
       _creditRegistered = credit;
       _debitRegistered = debit;
+      _accountRegistered = account;
     });
   }
 
@@ -835,7 +839,7 @@ class _WalletScreenState extends State<WalletScreen> {
           // SizedBox(
           //   height: 3.h,
           // ),
-          if (_achOn) ...[
+          if (_achOn && !_accountRegistered) ...[
             _buildListTile('Register Bank Account', ImageStorage.list, () async {
               if (await CredentialDataSourceImpl.isCredentialsExist(
                   PersistenceResources.bankAccount)) {
@@ -852,13 +856,13 @@ class _WalletScreenState extends State<WalletScreen> {
               Route route = MaterialPageRoute(
                 builder: (_) => const RegisterBankAccountScreen(),
               );
-              Navigator.push(context, route);
+              Navigator.push(context, route).then((_) => _loadCardState());
             }),
             SizedBox(
               height: 3.h,
             ),
           ],
-          if (_achOn) ...[
+          if (_achOn && _accountRegistered) ...[
             _buildListTile('Delete Bank Account', ImageStorage.file, () async {
               //=================================================================================
               String? data = await CredentialDataSourceImpl.readFromFile(
@@ -939,8 +943,12 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   _deleteBADialog(BuildContext context, data) {
-    AppDialogImpl.showOptionDialogBankAccount(context, () {
-      CredentialDataSourceImpl.deleteFile(PersistenceResources.bankAccount);
+    AppDialogImpl.showOptionDialogBankAccount(context, () async {
+      try {
+        await CredentialDataSourceImpl.deleteFile(
+            PersistenceResources.bankAccount);
+      } catch (_) {}
+      await _loadCardState();
       Navigator.of(context).pop(); // Close the current dialog
       AppDialogImpl.showInfoDialog(
         context,

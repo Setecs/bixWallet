@@ -284,20 +284,19 @@ class _MakePaymentState extends State<MakePaymentScreen> {
   }
 
   _createJSON(String sender) {
+    final String amount = double.parse(_amountController.text).toStringAsFixed(2);
     Map<String, String> body = {
       'senderEmail': sender,
-      'receiverEmail': _emailController.text,
-      'sendAmount': double.parse(_amountController.text).toStringAsFixed(2),
-      'txCost': '-',
-      'sAFee': '-',
-      'sOFee': '-',
-      'recAmount': '-', // TODO: How to manage this ?
+      'receiverEmail': _emailController.text.trim(),
+      'invoiceRef': _invoiceRefController.text.trim(),
+      'txID': '-',
+      'sendAmount': amount,
+      'txCost': '0.00',
+      'sAFee': '0.00',
+      'sOFee': '0.00',
+      'recAmount': amount,
       'sender': 'mobile'
     };
-
-    if ((_invoiceRefController.text ?? "") != "") {
-      body['invoiceRef'] = _invoiceRefController.text;
-    }
     return body;
   }
 

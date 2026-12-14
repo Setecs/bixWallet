@@ -58,12 +58,16 @@ class QRMakePaymentState extends State<QRMakePaymentScreen> {
     if (widget.isFromQR) {
       _amountController = TextEditingController(
           text: widget.body_['amount'] != null
-              ? double.parse(widget.body_['amount']!).toStringAsFixed(2)
+              ? (double.tryParse(widget.body_['amount']!)
+                      ?.toStringAsFixed(2) ??
+                  widget.body_['amount'])
               : null);
     } else {
       _amountController = TextEditingController(
           text: widget.body_['amount'] != null
-              ? double.parse(widget.body_['amount']!).toStringAsFixed(2)
+              ? (double.tryParse(widget.body_['amount']!)
+                      ?.toStringAsFixed(2) ??
+                  widget.body_['amount'])
               : null);
     }
 
@@ -300,21 +304,19 @@ class QRMakePaymentState extends State<QRMakePaymentScreen> {
   }
 
   _createJSON(String sender) {
+    final String amount = double.parse(_amountController.text).toStringAsFixed(2);
     Map<String, String> body = {
       'senderEmail': sender,
-      'receiverEmail': _emailController.text,
-      'sendAmount': double.parse(_amountController.text).toStringAsFixed(2),
-      'txCost': '-',
-      'sAFee': '-',
-      'sOFee': '-',
-      'recAmount': '-',
-      'sender': 'mobile',
-      'sourceTxID': widget.sourceTxID
+      'receiverEmail': _emailController.text.trim(),
+      'invoiceRef': _invoiceRefController.text.trim(),
+      'txID': widget.sourceTxID.isEmpty ? '-' : widget.sourceTxID,
+      'sendAmount': amount,
+      'txCost': '0.00',
+      'sAFee': '0.00',
+      'sOFee': '0.00',
+      'recAmount': amount,
+      'sender': 'mobile'
     };
-
-    if ((_invoiceRefController.text ?? "") != "") {
-      body['invoiceRef'] = _invoiceRefController.text;
-    }
     return body;
   }
 
