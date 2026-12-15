@@ -498,7 +498,11 @@ class _HomeWidgetState extends State<HomeWidget> {
               PersistenceResources.certificatePem));
       Map<String, dynamic> data = await HttpClientImpl.handleRequest(
           apiEndpoint: ApiEndpointProvider().auth.authRequest(barcodeScanRes),
-          body: {"senderEmail": storedEmail, "publicKey": publicKey},
+          body: {
+            "senderEmail": storedEmail,
+            "sender": "mobile",
+            "publicKey": publicKey
+          },
           responseConverter: (_) => _);
 
       if (data['status'] == "Info" ||
