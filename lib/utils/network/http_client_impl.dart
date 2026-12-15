@@ -33,6 +33,7 @@ class HttpClientImpl {
       JsonModelBuilder<Entity>? responseConverter,
       bool? paginate}) async {
     late Uri url;
+    final Duration requestTimeout = apiEndpoint.timeout ?? _timeout;
 
     Map<String, String> headers = {
       "Accept": "application/json",
@@ -84,14 +85,14 @@ class HttpClientImpl {
           {
             response = await http.Client()
                 .get(url, headers: headers)
-                .timeout(_timeout);
+                .timeout(requestTimeout);
             break;
           }
         case RequestType.Post:
           {
             response = await http.Client()
                 .post(url, body: body0, headers: headers)
-                .timeout(_timeout);
+                .timeout(requestTimeout);
             break;
           }
         case RequestType.Delete:
@@ -99,7 +100,7 @@ class HttpClientImpl {
             body.addAll({'_method': 'delete'});
             response = await http.Client()
                 .post(url, body: body0, headers: headers)
-                .timeout(_timeout);
+                .timeout(requestTimeout);
             ;
             break;
           }
@@ -108,7 +109,7 @@ class HttpClientImpl {
             body.addAll({'_method': 'patch'});
             response = await http.Client()
                 .post(url, body: body0, headers: headers)
-                .timeout(_timeout);
+                .timeout(requestTimeout);
             break;
           }
         case RequestType.MultiPart:
@@ -165,7 +166,7 @@ class HttpClientImpl {
                 }
               }
             }
-            http.StreamedResponse streamedResponse = await reguest.send().timeout(_timeout);;
+            http.StreamedResponse streamedResponse = await reguest.send().timeout(requestTimeout);;
             response = await Response.fromStream(streamedResponse);
             break;
           }
@@ -411,6 +412,16 @@ class _ApiWalletEndpoints {
       method: RequestType.Get,
       needsAuthorization: true);
 
+  final ApiEndpoint fetchSessionToken = ApiEndpoint(
+      path: 'fetchSessionToken',
+      method: RequestType.Get,
+      needsAuthorization: true);
+  final ApiEndpoint bankAccountsDebitCardPayment = ApiEndpoint(
+      path: 'bankAccountsDebitCardPayment',
+      method: RequestType.Get,
+      needsAuthorization: true,
+      timeout: const Duration(seconds: 150));
+
   // Data Security Endpoints
   final ApiEndpoint fetchCredentials = ApiEndpoint(
       path: 'fetchCredentials',
@@ -424,6 +435,7 @@ class ApiEndpoint {
   final bool needsAuthorization, needServerAuthorization;
   final bool encodeBody;
   final String? baseUrl;
+  final Duration? timeout;
 
   ApiEndpoint(
       {this.path,
@@ -431,5 +443,6 @@ class ApiEndpoint {
       this.needsAuthorization = false,
       this.needServerAuthorization = false,
       this.encodeBody = false,
-      this.baseUrl});
+      this.baseUrl,
+      this.timeout});
 }

@@ -14,6 +14,7 @@ import 'package:wallet/utils/themes/app_theme.dart';
 import 'package:wallet/widgets/coins/new_card_payment.dart';
 import 'package:wallet/widgets/coins/request_invoice.dart';
 import 'package:wallet/widgets/coins/storeddata_make_payment.dart';
+import 'package:wallet/widgets/coins/debit_card_payment.dart';
 import 'package:wallet/widgets/coins/buy_coins_bank_card.dart';
 import 'package:wallet/widgets/coins/register_bank_account.dart';
 import 'package:wallet/widgets/coins/register_card.dart';
@@ -812,7 +813,22 @@ class _WalletScreenState extends State<WalletScreen> {
           ],
           if (_rtpOn) ...[
             _buildListTile('Pay with Debit Card', ImageStorage.file, () async {
-              _showNotImplemented('Pay with Debit Card');
+              if (!await CredentialDataSourceImpl.isCredentialsExist(
+                  PersistenceResources.debitCardData)) {
+                AppDialogImpl.showInfoDialog(
+                  context,
+                  () {
+                    Navigator.pop(context);
+                  },
+                  message1: 'Debit Card is not registered',
+                  message2: 'Register new Debit Card',
+                );
+                return;
+              }
+              Route route = MaterialPageRoute(
+                builder: (_) => const DebitCardPaymentScreen(),
+              );
+              Navigator.push(context, route);
             }),
             SizedBox(
               height: 3.h,
