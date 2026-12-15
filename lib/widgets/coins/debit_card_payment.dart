@@ -426,12 +426,11 @@ class _DebitCardPaymentScreenState extends State<DebitCardPaymentScreen> {
       _tokCVV = tokens.cardCVV;
       _requestType = 'verify';
       await _sendPayRequest();
-    } on IoniaTokenizerException {
+    } on IoniaTokenizerException catch (e) {
       _removeTokenizer();
       _resetProtocol();
       _hideLoading();
-      _showFailure('Card data could not be verified !',
-          'Please check card data or try again later');
+      _showFailure('Card data could not be verified !', e.message);
     } on AppError catch (e) {
       _removeTokenizer();
       _resetProtocol();

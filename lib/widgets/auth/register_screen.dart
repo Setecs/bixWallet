@@ -38,13 +38,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final FocusNode _focusNodeMobile = FocusNode();
 
   final _formKey = GlobalKey<FormState>();
+  bool _submitted = false;
 
   @override
   void initState() {
     super.initState();
     _emailController.text = widget.email;
     _passWordController.text = widget.pin;
-    _focusNodeConfirmPin.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNodeConfirmPin.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focusNodeConfirmPin.dispose();
+    _focusNodeMobile.dispose();
+    super.dispose();
+  }
+
+  void _setKeypadText(TextEditingController controller, String text) {
+    controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    if (_submitted) _formKey.currentState?.validate();
+  }
+
+  static String? _mobileValidator(String value) {
+    if (value.isEmpty) return "This field can't be empty";
+    if (value.length != 10) return 'Mobile number must be exactly 10 digits';
+    return null;
   }
 
   @override
@@ -133,6 +157,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   child: AppTextField(
                                     isSmall: true,
                                     readOnly: true,
+                                    showCursor: true,
                                     hint: 'Confirm PIN',
                                     focusNode: _focusNodeConfirmPin,
                                     controller: _passWorConfirmdController,
@@ -153,6 +178,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             !showCustomKeyboardConfirmPin;
                                         if (showCustomKeyboardConfirmPin) {
                                           _focusNodeConfirmPin.requestFocus();
+                                        } else {
+                                          _focusNodeConfirmPin.unfocus();
                                         }
                                       });
                                     }, //handleFocuse(),
@@ -196,7 +223,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             AppTextField(
                               isSmall: true,
                               readOnly: true,
-                              hint: 'Mobile Number',
+                              showCursor: true,
+                              hint: 'Mobile Number (10 digits)',
 
                               controller: _mobileController,
                               keyboardType: TextInputType.number,
@@ -204,15 +232,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               // backgroundColor:Color.fromARGB(149, 8, 243, 67),
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(15)
+                                LengthLimitingTextInputFormatter(10)
                               ],
 
-                              validator: (_) => Validators.emptyValidator(_!),
+                              validator: (_) => _mobileValidator(_!),
                               onTap: () {
                                 setState(() {
                                   showCustomKeyboardConfirmPin = false;
                                   showCustomKeyboardMobile =
                                       !showCustomKeyboardMobile;
+                                  if (showCustomKeyboardMobile) {
+                                    _focusNodeMobile.requestFocus();
+                                    _setKeypadText(_mobileController,
+                                        _mobileController.text);
+                                  } else {
+                                    _focusNodeMobile.unfocus();
+                                  }
                                 });
                               }, //handleFocuse(),
                             ),
@@ -254,11 +289,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             // _passWorConfirmdController = TextEditingController(
                             //     text:
                             //         '${_passWorConfirmdController.text}$value');
-                            _passWorConfirmdController.text =
-                                '${_passWorConfirmdController.text}$value';
+                            if (_passWorConfirmdController.text.length < 8) {
+                              _setKeypadText(_passWorConfirmdController,
+                                  '${_passWorConfirmdController.text}$value');
+                            }
                           } else {
-                            _mobileController.text =
-                                '${_mobileController.text}$value';
+                            if (_mobileController.text.length < 10) {
+                              _setKeypadText(_mobileController,
+                                  '${_mobileController.text}$value');
+                            }
                           }
 
                           setState(() {});
@@ -266,19 +305,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         onBackPress: () {
                           if (showCustomKeyboardConfirmPin) {
                             if (_passWorConfirmdController.text.isNotEmpty) {
-                              _passWorConfirmdController.text =
+                              _setKeypadText(
+                                  _passWorConfirmdController,
                                   _passWorConfirmdController.text.substring(
                                       0,
                                       _passWorConfirmdController.text.length -
-                                          1);
+                                          1));
                               // TextEditingController(
                               //     text: );
                             }
                           } else {
                             if (_mobileController.text.isNotEmpty) {
-                              _mobileController.text = _mobileController.text
-                                  .substring(
-                                      0, _mobileController.text.length - 1);
+                              _setKeypadText(
+                                  _mobileController,
+                                  _mobileController.text.substring(
+                                      0, _mobileController.text.length - 1));
                               // _mobileController = TextEditingController(
                               //     text: _mobileController.text.substring(
                               //         0, _mobileController.text.length - 1));
@@ -288,6 +329,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           setState(() {});
                         },
                         onClosePress: () {
+                          _focusNodeConfirmPin.unfocus();
+                          _focusNodeMobile.unfocus();
                           setState(() {
                             showCustomKeyboardMobile = false;
                             showCustomKeyboardConfirmPin = false;
@@ -310,6 +353,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   _handleNext() async {
     FocusScope.of(context).unfocus();
+    _submitted = true;
     if (_formKey.currentState!.validate()) {
       AppDialogImpl.showLoadingDialog(context);
 
