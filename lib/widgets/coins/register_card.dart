@@ -509,7 +509,8 @@ class _RegisterCardState extends State<RegisterCardScreen> {
             body: updatedBody,
             responseConverter: (_) => _);
         Navigator.pop(context);
-        if (!CredentialDataSourceImpl.isSuccessWithData(data, 2)) {
+        if (!CredentialDataSourceImpl.isSuccessWithData(
+            data, widget.isDebit ? 0 : 2)) {
           if (data['status'] == "Info") {
             AppDialogImpl.showInfoDialog(
               context,
@@ -533,9 +534,14 @@ class _RegisterCardState extends State<RegisterCardScreen> {
             );
           }
         } else {
+          final List<dynamic> replyData =
+              data['data'] is List ? data['data'] as List<dynamic> : [];
+          String replyItem(int i) => replyData.length > i && replyData[i] != null
+              ? replyData[i].toString()
+              : '';
           final bool saved = await CredentialDataSourceImpl.saveAll({
-            _cardFile: data['data'][0].toString(),
-            _cardDetailFile: data['data'][1].toString(),
+            if (replyItem(0).isNotEmpty) _cardFile: replyItem(0),
+            if (replyItem(1).isNotEmpty) _cardDetailFile: replyItem(1),
             _cardDataFile: jsonEncode({
               'cardFriendlyName': _cardNameController.text.trim(),
               'cardOwner': _cardOwnerController.text.trim(),

@@ -82,6 +82,7 @@ class CredentialDataSourceImpl {
 
   static bool isSuccessWithData(Map<String, dynamic>? reply, int count) {
     if (reply == null || reply['status'] != 'Success') return false;
+    if (count == 0) return true;
     final dynamic list = reply['data'];
     if (list is! List || list.length < count) return false;
     for (int i = 0; i < count; i++) {

@@ -65,6 +65,10 @@ class FirebaseNotifications {
   }
 
   static init() async {
+    FirebaseMessaging.onMessageOpenedApp.listen(NotificationInbox.received);
+    FirebaseMessaging.instance.getInitialMessage().then((RemoteMessage? message) {
+      if (message != null) NotificationInbox.received(message);
+    });
     await _messaging.requestPermission(alert: true, sound: true, badge: true);
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
     AppLogger.logMessage(await _messaging.getAPNSToken());
@@ -192,5 +196,104 @@ class FirebaseNotifications {
       AppLogger.logMessage("Firebase token not available: $e");
       return null;
     }
+  }
+}
+
+class NotificationInbox {
+  static GlobalKey<NavigatorState>? navigatorKey;
+  static Map<String, String>? _pending;
+  static int _homeScreens = 0;
+  static bool _showing = false;
+
+  static void received(RemoteMessage message) {
+    final Map<String, String> item = {
+      'title': message.notification?.title ?? '',
+      'body': message.notification?.body ?? '',
+    };
+    message.data.forEach((key, value) => item[key] = value.toString());
+    _pending = item;
+    _tryShow();
+  }
+
+  static void homeShown() {
+    _homeScreens++;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tryShow());
+  }
+
+  static void homeClosed() {
+    if (_homeScreens > 0) _homeScreens--;
+  }
+
+  static void _tryShow() {
+    if (_pending == null || _showing || _homeScreens == 0) return;
+    final BuildContext? context = navigatorKey?.currentContext;
+    if (context == null) return;
+    final Map<String, String> item = _pending!;
+    _pending = null;
+    _showing = true;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(item['title']!.isEmpty ? 'Notification' : item['title']!),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (item['body']!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(item['body']!),
+                ),
+              ..._details(item),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    ).whenComplete(() {
+      _showing = false;
+      _tryShow();
+    });
+  }
+
+  static List<Widget> _details(Map<String, String> item) {
+    const Map<String, String> labels = {
+      'senderEmail': 'Sender',
+      'sendAmount': 'Amount',
+      'invoiceRef': 'Invoice Ref',
+      'txID': 'Transaction ID',
+    };
+    const Set<String> hidden = {'title', 'body', 'type'};
+    final List<Widget> rows = [];
+    void addRow(String label, String? raw) {
+      final String value = (raw ?? '').trim();
+      if (value.isEmpty || value == '-') return;
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text('$label: $value'),
+      ));
+    }
+
+    labels.forEach((key, label) => addRow(label, item[key]));
+    item.forEach((key, value) {
+      if (hidden.contains(key) || labels.containsKey(key)) return;
+      addRow(_label(key), value);
+    });
+    return rows;
+  }
+
+  static String _label(String key) {
+    final String spaced = key
+        .replaceAll('_', ' ')
+        .replaceAllMapped(RegExp(r'([a-z0-9])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+        .trim();
+    if (spaced.isEmpty) return key;
+    return spaced[0].toUpperCase() + spaced.substring(1);
   }
 }

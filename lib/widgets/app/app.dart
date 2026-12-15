@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:wallet/data_source/SharedResourcesManager.dart';
 import 'package:wallet/data_source/auth/auth_data_source.dart';
+import 'package:wallet/utils/firebase_notifications.dart';
 import 'package:wallet/utils/network/http_client_impl.dart';
 import 'package:wallet/utils/themes/app_theme.dart';
 import 'package:wallet/widgets/auth/email_signin_screen.dart';
@@ -69,6 +70,7 @@ class _ApplicationState extends State<Application> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    NotificationInbox.navigatorKey = _navigationKey;
     SharedResourcesManager sharedResourcesManager = SharedResourcesManager();
     sharedResourcesManager.fillNew();
     // initializeTimer();

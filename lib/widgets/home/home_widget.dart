@@ -56,6 +56,13 @@ class _HomeWidgetState extends State<HomeWidget> {
       dashBoardData: widget.dashBoardData,
     );
     super.initState();
+    NotificationInbox.homeShown();
+  }
+
+  @override
+  void dispose() {
+    NotificationInbox.homeClosed();
+    super.dispose();
   }
 
   initDashBoardData() {
