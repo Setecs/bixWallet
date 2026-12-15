@@ -388,7 +388,7 @@ class _StoredDataMakePaymentState extends State<StoredDataMakePaymentScreen> {
   }
 
   _createJSON(String sender, Address? address, String? mobileNumber,
-      String data, bool isBank) {
+      String data, bool isBank, Map<String, String> finFields) {
     Map<String, String> body = {
       'senderEmail': sender,
       'receiverEmail': _emailController.text,
@@ -411,13 +411,13 @@ class _StoredDataMakePaymentState extends State<StoredDataMakePaymentScreen> {
       body['invoiceRef'] = _invoiceRefController.text;
     }
 
+    body['phone'] = mobileNumber == null ? "" : mobileNumber.toString();
     if (isBank) {
-      body['phone'] = mobileNumber == null ? "" : mobileNumber.toString();
-      body['bankAccountData'] =
-          data; //await CredentialDataSourceImpl.readFromFile(PersistenceResources.bankAccount);
+      body['bankAccountData'] = data;
     } else {
-      body['bankCardData'] = data; //
+      body['bankCardData'] = data;
     }
+    body.addAll(finFields);
     return body;
   }
 
@@ -480,8 +480,27 @@ class _StoredDataMakePaymentState extends State<StoredDataMakePaymentScreen> {
                 PersistenceResources.bankAccount)
             : await CredentialDataSourceImpl.readFromFile(
                 PersistenceResources.bankCard);
-        Map<String, String> updatedBody =
-            _createJSON(storedEmail, address, mobileNumber, findata, isBank);
+        Map<String, String>? finFields = isBank
+            ? await FinancialData.bankAccountFields()
+            : await FinancialData.cardFields(isDebit: false);
+        if (finFields == null) {
+          Navigator.pop(context);
+          AppDialogImpl.showFailureDialog(
+            context,
+            () {
+              Navigator.pop(context);
+            },
+            message1: isBank
+                ? 'Bank Account data not found !'
+                : 'Credit Card data not found !',
+            message2: isBank
+                ? 'Delete Bank Account and register it again.'
+                : 'Delete Credit Card and register it again.',
+          );
+          return;
+        }
+        Map<String, String> updatedBody = _createJSON(
+            storedEmail, address, mobileNumber, findata, isBank, finFields);
 
         //===============================================================
         Map<String, dynamic> data = await HttpClientImpl.handleRequest(

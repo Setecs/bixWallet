@@ -22,6 +22,7 @@ class PersistenceResources {
   static String debitCardDetail = "debitcardDetail.file";
   static String creditCardData = "creditCardData.credit";
   static String debitCardData = "debitCardData.debit";
+  static String bankAccountData = "bankAccountData.bank";
 }
 
 //=================================================================
@@ -55,6 +56,7 @@ class CredentialDataSourceImpl {
         PersistenceResources.debitCardData,
         PersistenceResources.bankAccount,
         PersistenceResources.bankAccountDetail,
+        PersistenceResources.bankAccountData,
       ];
 
   static writeToFile(String fileName, String data) async {
@@ -75,6 +77,32 @@ class CredentialDataSourceImpl {
       return contents;
     } catch (e) {
       return '';
+    }
+  }
+
+  static bool isSuccessWithData(Map<String, dynamic>? reply, int count) {
+    if (reply == null || reply['status'] != 'Success') return false;
+    final dynamic list = reply['data'];
+    if (list is! List || list.length < count) return false;
+    for (int i = 0; i < count; i++) {
+      if (list[i] == null || list[i].toString().isEmpty) return false;
+    }
+    return true;
+  }
+
+  static Future<bool> saveAll(Map<String, String> files) async {
+    try {
+      for (final MapEntry<String, String> entry in files.entries) {
+        await writeToFile(entry.key, entry.value);
+      }
+      return true;
+    } catch (_) {
+      for (final String fileName in files.keys) {
+        try {
+          if (await isCredentialsExist(fileName)) await deleteFile(fileName);
+        } catch (_) {}
+      }
+      return false;
     }
   }
 
@@ -145,6 +173,79 @@ class CardCvv {
           (card['cardNumber'] ?? '').toString());
     } catch (_) {
       return '';
+    }
+  }
+}
+
+//==================================================
+class FinancialData {
+  static String _text(dynamic value) {
+    final String s = (value ?? '').toString().trim();
+    return s.isEmpty ? '-' : s;
+  }
+
+  static Map<String, String> addressFields(
+      Address address, String? mobileNumber) {
+    return {
+      'address1': address.address1,
+      'address2': address.address2,
+      'city': address.city,
+      'state': address.state,
+      'zipCode': address.zipCode,
+      'country': address.country,
+      'phone': mobileNumber == null ? '' : mobileNumber.toString(),
+    };
+  }
+
+  static Future<Map<String, String>?> cardFields(
+      {required bool isDebit}) async {
+    try {
+      final String stored = await CredentialDataSourceImpl.readFromFile(
+          isDebit
+              ? PersistenceResources.debitCardData
+              : PersistenceResources.creditCardData);
+      if (stored.isEmpty) return null;
+      final Map<String, dynamic> card = jsonDecode(stored);
+      final String cardNumber = (card['cardNumber'] ?? '').toString();
+      final String cvv = CardCvv.decode(
+          (card['cvvDiff'] ?? '').toString(), cardNumber);
+      if (cardNumber.isEmpty || cvv.isEmpty) return null;
+      return {
+        isDebit ? 'debitCardFriendlyName' : 'cardFriendlyName':
+            _text(card['cardFriendlyName']),
+        'cardOwner': _text(card['cardOwner']),
+        'company': _text(card['company']),
+        'cardNumber': cardNumber,
+        'cardCVV': cvv,
+        'expirationMonth': _text(card['expirationMonth']),
+        'expirationYear': _text(card['expirationYear']),
+        'cardType': isDebit ? 'Debit' : 'Credit',
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<Map<String, String>?> bankAccountFields() async {
+    try {
+      final String stored = await CredentialDataSourceImpl.readFromFile(
+          PersistenceResources.bankAccountData);
+      if (stored.isEmpty) return null;
+      final Map<String, dynamic> account = jsonDecode(stored);
+      if ((account['routingNumber'] ?? '').toString().isEmpty ||
+          (account['accountNumber'] ?? '').toString().isEmpty) {
+        return null;
+      }
+      return {
+        'bankAccountFriendlyName': _text(account['bankAccountFriendlyName']),
+        'bankName': _text(account['bankName']),
+        'accountOwner': _text(account['accountOwner']),
+        'routingNumber': account['routingNumber'].toString(),
+        'accountNumber': account['accountNumber'].toString(),
+        'accountType': _text(account['accountType']),
+      };
+    } catch (_) {
+      return null;
     }
   }
 }

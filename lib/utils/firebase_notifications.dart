@@ -181,7 +181,7 @@ class FirebaseNotifications {
     try {
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         String? apns = await _messaging.getAPNSToken();
-        for (int i = 0; apns == null && i < 6; i++) {
+        for (int i = 0; apns == null && i < 20; i++) {
           await Future.delayed(const Duration(milliseconds: 500));
           apns = await _messaging.getAPNSToken();
         }

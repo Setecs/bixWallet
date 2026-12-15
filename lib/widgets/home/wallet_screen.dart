@@ -972,7 +972,8 @@ class _WalletScreenState extends State<WalletScreen> {
         }
         for (final String file in [
           PersistenceResources.bankAccount,
-          PersistenceResources.bankAccountDetail
+          PersistenceResources.bankAccountDetail,
+          PersistenceResources.bankAccountData
         ]) {
           try {
             await CredentialDataSourceImpl.deleteFile(file);

@@ -1,5 +1,7 @@
 // ignore_for_file: use_build_context_synchronously
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_scalable_ocr/flutter_scalable_ocr.dart';
@@ -426,7 +428,7 @@ class _RegisterBankAccountState extends State<RegisterBankAccountScreen> {
         //===========================================================
         Address? address = await DataExtractor.extractAddress();
         if (address == null) {
-          AppLogger.logMessage("Address is null");
+          Navigator.pop(context);
           AppDialogImpl.showFailureDialog(
             context,
             () {
@@ -450,7 +452,7 @@ class _RegisterBankAccountState extends State<RegisterBankAccountScreen> {
             body: updatedBody,
             responseConverter: (_) => _);
         Navigator.pop(context);
-        if (data['status'] == "Info" || data['status'] == "Error") {
+        if (!CredentialDataSourceImpl.isSuccessWithData(data, 2)) {
           if (data['status'] == "Info") {
             AppDialogImpl.showInfoDialog(
               context,
@@ -466,16 +468,34 @@ class _RegisterBankAccountState extends State<RegisterBankAccountScreen> {
               () {
                 Navigator.pop(context);
               },
-              message1: data['messageLine1'],
-              message2: data['messageLine2'],
+              message1: data['messageLine1'] ?? 'Error',
+              message2: data['messageLine2'] ?? 'Bank Account is not registered.',
             );
           }
         } else {
-          // Store bank account here
-          CredentialDataSourceImpl.writeToFile(
-              PersistenceResources.bankAccount, data['data'][0]);
-          CredentialDataSourceImpl.writeToFile(
-              PersistenceResources.bankAccountDetail, data['data'][1]);
+          final bool saved = await CredentialDataSourceImpl.saveAll({
+            PersistenceResources.bankAccount: data['data'][0].toString(),
+            PersistenceResources.bankAccountDetail: data['data'][1].toString(),
+            PersistenceResources.bankAccountData: jsonEncode({
+              'bankAccountFriendlyName': _accountNameController.text.trim(),
+              'bankName': _bankNameController.text.trim(),
+              'accountOwner': _accountOwnerController.text.trim(),
+              'routingNumber': _routingNumberController.text.trim(),
+              'accountNumber': _accountNumberController.text.trim(),
+              'accountType': _selectedOption.toString(),
+            }),
+          });
+          if (!saved) {
+            AppDialogImpl.showFailureDialog(
+              context,
+              () {
+                Navigator.pop(context);
+              },
+              message1: 'Bank Account is not saved on this phone !',
+              message2: 'Please try again.',
+            );
+            return;
+          }
           AppDialogImpl.showSuccessDialog(
             context,
             () {

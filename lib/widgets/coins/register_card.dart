@@ -509,45 +509,58 @@ class _RegisterCardState extends State<RegisterCardScreen> {
             body: updatedBody,
             responseConverter: (_) => _);
         Navigator.pop(context);
-        if (data['status'] == "Info" || data['status'] == "Error") {
+        if (!CredentialDataSourceImpl.isSuccessWithData(data, 2)) {
           if (data['status'] == "Info") {
             AppDialogImpl.showInfoDialog(
-            context,
-            () {
-              Navigator.pop(context);
-            },
-            message1: data['messageLine1'],
-            message2: data['messageLine2'],
-          );
+              context,
+              () {
+                Navigator.pop(context);
+              },
+              message1: data['messageLine1'],
+              message2: data['messageLine2'],
+            );
           } else {
-AppDialogImpl.showFailureDialog(
-            context,
-            () {
-              Navigator.pop(context);
-            },
-            message1: data['messageLine1'],
-            message2: data['messageLine2'],
-          );
+            AppDialogImpl.showFailureDialog(
+              context,
+              () {
+                Navigator.pop(context);
+              },
+              message1: data['messageLine1'] ?? 'Error',
+              message2: data['messageLine2'] ??
+                  (widget.isDebit
+                      ? 'Debit Card is not registered.'
+                      : 'Credit Card is not registered.'),
+            );
           }
-          
         } else {
-          // Store card here
-          await CredentialDataSourceImpl.writeToFile(_cardFile, data['data'][0]);
-          await CredentialDataSourceImpl.writeToFile(
-              _cardDetailFile, data['data'][1]);
-          await CredentialDataSourceImpl.writeToFile(
-              _cardDataFile,
-              jsonEncode({
-                'cardFriendlyName': _cardNameController.text.trim(),
-                'cardOwner': _cardOwnerController.text.trim(),
-                'company': _companyController.text.trim(),
-                'cardNumber': _digits(_cardNumberController.text),
-                'expirationMonth': _mmController.text,
-                'expirationYear': '20${_yyController.text}',
-                'cvvDiff': CardCvv.encode(_cvvController.text,
-                    _digits(_cardNumberController.text)),
-                'cardType': widget.isDebit ? 'Debit' : 'Credit',
-              }));
+          final bool saved = await CredentialDataSourceImpl.saveAll({
+            _cardFile: data['data'][0].toString(),
+            _cardDetailFile: data['data'][1].toString(),
+            _cardDataFile: jsonEncode({
+              'cardFriendlyName': _cardNameController.text.trim(),
+              'cardOwner': _cardOwnerController.text.trim(),
+              'company': _companyController.text.trim(),
+              'cardNumber': _digits(_cardNumberController.text),
+              'expirationMonth': _mmController.text,
+              'expirationYear': '20${_yyController.text}',
+              'cvvDiff': CardCvv.encode(
+                  _cvvController.text, _digits(_cardNumberController.text)),
+              'cardType': widget.isDebit ? 'Debit' : 'Credit',
+            }),
+          });
+          if (!saved) {
+            AppDialogImpl.showFailureDialog(
+              context,
+              () {
+                Navigator.pop(context);
+              },
+              message1: widget.isDebit
+                  ? 'Debit Card is not saved on this phone !'
+                  : 'Credit Card is not saved on this phone !',
+              message2: 'Please try again.',
+            );
+            return;
+          }
           AppDialogImpl.showSuccessDialog(
             context,
             () {

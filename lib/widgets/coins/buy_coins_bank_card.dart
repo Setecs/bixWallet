@@ -347,7 +347,7 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
   }
 
   Map<String, String> _createJSON(String sender, Address? address,
-      String? mobileNumber, String? cryptodata) {
+      String? mobileNumber, String? cryptodata, Map<String, String> finFields) {
     if (widget.isBank) {
       return {
         'senderEmail': sender,
@@ -369,6 +369,7 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
         'country': address.country,
         'phone': mobileNumber == null ? "" : mobileNumber.toString(),
         'bankAccountData': cryptodata!,
+        ...finFields,
       };
     } else {
       return {
@@ -382,6 +383,8 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
         'sOFee': '0.00',
         'recAmount': '0.00',
         'sender': 'mobile',
+        ...FinancialData.addressFields(address!, mobileNumber),
+        ...finFields,
       };
     }
   }
@@ -416,7 +419,8 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
         // Handling Address
         //===========================================================
         Address? address = await DataExtractor.extractAddress();
-        if (widget.isBank && address == null) {
+        if (address == null) {
+          Navigator.pop(context);
           AppDialogImpl.showFailureDialog(
             context,
             () {
@@ -435,8 +439,28 @@ class BuyCoinsWithBankCardState extends State<BuyCoinsWithBankCardScreen> {
             : await CredentialDataSourceImpl.readFromFile(
                 PersistenceResources.bankCard);
 
-        Map<String, String>? updatedBody =
-            _createJSON(storedEmail, address, mobileNumber, findata);
+        Map<String, String>? finFields = widget.isBank
+            ? await FinancialData.bankAccountFields()
+            : await FinancialData.cardFields(isDebit: false);
+        if (finFields == null) {
+          Navigator.pop(context);
+          AppDialogImpl.showFailureDialog(
+            context,
+            () {
+              Navigator.pop(context);
+            },
+            message1: widget.isBank
+                ? 'Bank Account data not found !'
+                : 'Credit Card data not found !',
+            message2: widget.isBank
+                ? 'Delete Bank Account and register it again.'
+                : 'Delete Credit Card and register it again.',
+          );
+          return;
+        }
+
+        Map<String, String>? updatedBody = _createJSON(
+            storedEmail, address, mobileNumber, findata, finFields);
         //===========================================================
         Map<String, dynamic> data = await HttpClientImpl.handleRequest(
             apiEndpoint: widget.isBank

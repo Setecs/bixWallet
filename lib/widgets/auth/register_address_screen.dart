@@ -32,10 +32,20 @@ class _RegisterAddressScreenState extends State<RegisterAddressScreen> {
   TextEditingController _zipController = TextEditingController();
   bool showCustomKeyboard = false;
   final _formKey = GlobalKey<FormState>();
+  final FocusNode _address1Focus = FocusNode();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _address1Focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _address1Focus.dispose();
+    super.dispose();
   }
 
   @override
@@ -93,6 +103,8 @@ class _RegisterAddressScreenState extends State<RegisterAddressScreen> {
                               AppTextField(
                                 hint: 'Address 1',
                                 controller: _address1NameController,
+                                focusNode: _address1Focus,
+                                keyboardType: TextInputType.text,
                                 isSmall: true,
                                 onTap: () => _clearTheValues(),
                                 validator: (_) => Validators.emptyValidator(_!),
