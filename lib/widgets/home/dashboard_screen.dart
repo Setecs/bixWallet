@@ -313,9 +313,9 @@ AppDialogImpl.showFailureDialog(
   _buildSendRecieveButton() {
     return Row(
       children: [
-        _buildButton('Pay', () => _launchQRMakePaymentScreen()),
+        _buildButton('P2P Pay', () => _launchQRMakePaymentScreen()),
         const Spacer(),
-        _buildButton('Request', () => _launchRequestPaymentScreen())
+        _buildButton('P2P Request', () => _launchRequestPaymentScreen())
       ],
     );
   }
