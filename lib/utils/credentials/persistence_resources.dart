@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:wallet/data_source/auth/auth_data_source.dart';
 import 'package:wallet/utils/credentials/address_model.dart';
 import 'package:wallet/utils/encryption/app_encrypter.dart';
+import 'package:wallet/utils/encryption/key_vault.dart';
 import 'package:wallet/utils/logger/app_logger.dart';
 import 'package:wallet/utils/network/http_client_impl.dart';
 
@@ -45,17 +46,104 @@ class CredentialDataSourceImpl {
     await file.delete();
   }
 
+  static List<String> get protectedFiles => [
+        PersistenceResources.bankCard,
+        PersistenceResources.bankCardDetail,
+        PersistenceResources.creditCardData,
+        PersistenceResources.debitCard,
+        PersistenceResources.debitCardDetail,
+        PersistenceResources.debitCardData,
+        PersistenceResources.bankAccount,
+        PersistenceResources.bankAccountDetail,
+      ];
+
   static writeToFile(String fileName, String data) async {
     final file = await getLocalFile(fileName);
-    await file.writeAsString(data, flush: true);
+    final String contents = protectedFiles.contains(fileName)
+        ? await KeyVault.sessionEncrypt(data)
+        : data;
+    await file.writeAsString(contents, flush: true);
   }
 
   static Future<String> readFromFile(String fileName) async {
     try {
       final file = await getLocalFile(fileName);
       final contents = await file.readAsString();
+      if (KeyVault.isEncrypted(contents)) {
+        return await KeyVault.sessionDecrypt(contents);
+      }
       return contents;
     } catch (e) {
+      return '';
+    }
+  }
+
+  static Future<void> protectStoredFiles() async {
+    for (final String fileName in protectedFiles) {
+      try {
+        if (!await isCredentialsExist(fileName)) continue;
+        final file = await getLocalFile(fileName);
+        final String contents = await file.readAsString();
+        if (contents.isEmpty || KeyVault.isEncrypted(contents)) continue;
+        String plain = contents;
+        if (fileName == PersistenceResources.creditCardData ||
+            fileName == PersistenceResources.debitCardData) {
+          plain = CardCvv.protectCardJson(contents);
+        }
+        await writeToFile(fileName, plain);
+      } catch (_) {}
+    }
+  }
+}
+
+//==================================================
+class CardCvv {
+  static String _digits(String value) => value.replaceAll(RegExp(r'\D'), '');
+
+  static String encode(String cvv, String cardNumber) {
+    final String c = _digits(cvv);
+    final String n = _digits(cardNumber);
+    if (c.isEmpty || n.length < c.length) return '';
+    final int len = c.length;
+    final int mod = len == 4 ? 10000 : 1000;
+    final int tail = int.parse(n.substring(n.length - len));
+    final int diff = ((int.parse(c) - tail) % mod + mod) % mod;
+    return diff.toString().padLeft(len, '0');
+  }
+
+  static String decode(String diff, String cardNumber) {
+    final String d = _digits(diff);
+    final String n = _digits(cardNumber);
+    if (d.isEmpty || n.length < d.length) return '';
+    final int len = d.length;
+    final int mod = len == 4 ? 10000 : 1000;
+    final int tail = int.parse(n.substring(n.length - len));
+    return ((tail + int.parse(d)) % mod).toString().padLeft(len, '0');
+  }
+
+  static String protectCardJson(String json) {
+    try {
+      final Map<String, dynamic> card = jsonDecode(json);
+      if (card.containsKey('cardCVV')) {
+        card['cvvDiff'] = encode(
+            (card['cardCVV'] ?? '').toString(), (card['cardNumber'] ?? '').toString());
+        card.remove('cardCVV');
+      }
+      return jsonEncode(card);
+    } catch (_) {
+      return json;
+    }
+  }
+
+  static Future<String> recover({required bool isDebit}) async {
+    try {
+      final Map<String, dynamic> card = jsonDecode(
+          await CredentialDataSourceImpl.readFromFile(isDebit
+              ? PersistenceResources.debitCardData
+              : PersistenceResources.creditCardData));
+      return decode((card['cvvDiff'] ?? '').toString(),
+          (card['cardNumber'] ?? '').toString());
+    } catch (_) {
       return '';
     }
   }
@@ -75,9 +163,6 @@ class TestPersistanceResources {
         PersistenceResources.certificatePem));
     AppLogger.logMessage(cert);
 
-    String pri = (await CredentialDataSourceImpl.readFromFile(
-        PersistenceResources.privatekey));
-    AppLogger.logMessage(pri);
   }
 }
 
@@ -177,12 +262,15 @@ class Identityvalidator {
 //===================================================
 class FetchCredentials {
   static Future<String> fetch(BuildContext context, String pin) async {
+    KeyVault.unlock(pin);
+    await CredentialDataSourceImpl.protectStoredFiles();
     String senderEmail =
         (await AuthDataSourceImpl.readFromFile()).split(',')[0];
     bool isExist = await CredentialDataSourceImpl.isCredentialsExist(
         '$senderEmail${PersistenceResources.bixid}');
     if (isExist) {
       AppLogger.logMessage("BIXID and Credentials alreay downloaded !");
+      await _protectStoredKey(pin);
       return "";
     }
     AppLogger.logMessage(
@@ -220,14 +308,41 @@ class FetchCredentials {
         PersistenceResources.certificatePem, certificateChain);
 
     AppLogger.logMessage("Storing Private key . . . . ");
-    await CredentialDataSourceImpl.writeToFile(
-        PersistenceResources.privatekey, data[2].toString());
+    await CredentialDataSourceImpl.writeToFile(PersistenceResources.privatekey,
+        await KeyVault.encrypt(data[2].toString(), pin));
 
     AppLogger.logMessage("Storing BIXID . . . . ");
     await CredentialDataSourceImpl.writeToFile(
         '$senderEmail${PersistenceResources.bixid}', data[0].toString());
 
     return "";
+  }
+
+  static Future<void> _protectStoredKey(String pin) async {
+    try {
+      if (!await CredentialDataSourceImpl.isCredentialsExist(
+          PersistenceResources.privatekey)) {
+        return;
+      }
+      String stored = await CredentialDataSourceImpl.readFromFile(
+          PersistenceResources.privatekey);
+      if (stored.isEmpty || KeyVault.isEncrypted(stored)) {
+        return;
+      }
+      await CredentialDataSourceImpl.writeToFile(
+          PersistenceResources.privatekey, await KeyVault.encrypt(stored, pin));
+    } catch (e) {
+      AppLogger.logMessage("Private key protection failed");
+    }
+  }
+
+  static Future<String> readPrivateKey(String pin) async {
+    String stored = await CredentialDataSourceImpl.readFromFile(
+        PersistenceResources.privatekey);
+    if (!KeyVault.isEncrypted(stored)) {
+      return stored;
+    }
+    return KeyVault.decrypt(stored, pin);
   }
 }
 

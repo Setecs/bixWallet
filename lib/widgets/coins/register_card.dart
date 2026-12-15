@@ -532,10 +532,6 @@ AppDialogImpl.showFailureDialog(
           
         } else {
           // Store card here
-          String secureCard = data['data'][0];
-          AppLogger.logMessage(
-              "*****************************************************");
-          AppLogger.logMessage(secureCard);
           await CredentialDataSourceImpl.writeToFile(_cardFile, data['data'][0]);
           await CredentialDataSourceImpl.writeToFile(
               _cardDetailFile, data['data'][1]);
@@ -548,7 +544,8 @@ AppDialogImpl.showFailureDialog(
                 'cardNumber': _digits(_cardNumberController.text),
                 'expirationMonth': _mmController.text,
                 'expirationYear': '20${_yyController.text}',
-                'cardCVV': _cvvController.text,
+                'cvvDiff': CardCvv.encode(_cvvController.text,
+                    _digits(_cardNumberController.text)),
                 'cardType': widget.isDebit ? 'Debit' : 'Credit',
               }));
           AppDialogImpl.showSuccessDialog(

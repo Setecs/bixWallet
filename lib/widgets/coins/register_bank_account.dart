@@ -472,8 +472,6 @@ class _RegisterBankAccountState extends State<RegisterBankAccountScreen> {
           }
         } else {
           // Store bank account here
-          String secureCard = data['data'][0];
-          AppLogger.logMessage(secureCard);
           CredentialDataSourceImpl.writeToFile(
               PersistenceResources.bankAccount, data['data'][0]);
           CredentialDataSourceImpl.writeToFile(

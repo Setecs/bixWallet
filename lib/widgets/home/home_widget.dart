@@ -527,8 +527,12 @@ class _HomeWidgetState extends State<HomeWidget> {
         
       } else {
         // add the value in directory
-        String pri = (await CredentialDataSourceImpl.readFromFile(
-            PersistenceResources.privatekey));
+        final String? pin = await _askWebLoginPassword();
+        if (pin == null || pin.isEmpty) {
+          Navigator.pop(context);
+          return;
+        }
+        String pri = await FetchCredentials.readPrivateKey(pin);
         var d = data['data'][0];
         String challengeReply = await AppRSA.run(d, pri);
         data = await _performLogin(challengeReply, barcodeScanRes);
